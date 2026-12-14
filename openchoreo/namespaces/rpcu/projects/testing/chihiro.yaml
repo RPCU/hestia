@@ -274,7 +274,7 @@ spec:
                     - value: "hephaestus-kaas-26.05-{{ chihiro.version }}"
                       label: "26.05"
                       constrain:
-                        version: ["v1.37.3"]
+                        version: ["v1.37.4", "v1.37.3"]
                   default: "hephaestus-kaas-26.05-{{ chihiro.version }}"
                   editable: true
                   path: "spec.topology.variables[2].value"
@@ -451,7 +451,7 @@ spec:
         - key: CHIHIRO_CREATOR_GROUPS
           value: 'kube-admin'
         - key: CHIHIRO_AVAILABLE_VERSIONS
-          value: 'v1.36.1,v1.37.3,v1.37.2,v1.37.1,v1.36.3,v1.35.4'
+          value: 'v1.36.1,v1.37.4,v1.37.3,v1.37.2,v1.37.1,v1.36.3,v1.35.4'
         - key: CHIHIRO_MAX_CLUSTERS
           value: '5'
         - key: CHIHIRO_MAX_TOTAL_NODES
@@ -652,7 +652,7 @@ spec:
                     - value: "hephaestus-kaas-26.05-{{ chihiro.version }}"
                       label: "26.05"
                       constrain:
-                        version: ["v1.37.3"]
+                        version: ["v1.37.4", "v1.37.3"]
                   default: "hephaestus-kaas-26.05-{{ chihiro.version }}"
                   editable: true
                   path: "spec.topology.variables[2].value"
@@ -845,7 +845,7 @@ spec:
         - key: CHIHIRO_CREATOR_GROUPS
           value: 'kube-admin'
         - key: CHIHIRO_AVAILABLE_VERSIONS
-          value: 'v1.36.1,v1.37.3,v1.37.2,v1.37.1,v1.36.3,v1.35.4'
+          value: 'v1.36.1,v1.37.4,v1.37.3,v1.37.2,v1.37.1,v1.36.3,v1.35.4'
         - key: CHIHIRO_MAX_CLUSTERS
           value: '5'
         - key: CHIHIRO_MAX_TOTAL_NODES
@@ -1076,7 +1076,7 @@ spec:
                     - value: "hephaestus-kaas-26.05-{{ chihiro.version }}"
                       label: "26.05"
                       constrain:
-                        version: ["v1.37.3"]
+                        version: ["v1.37.4", "v1.37.3"]
                   default: "hephaestus-kaas-26.05-{{ chihiro.version }}"
                   editable: true
                   path: "spec.topology.variables[2].value"
@@ -1307,7 +1307,7 @@ spec:
         - key: CHIHIRO_CREATOR_GROUPS
           value: 'kube-admin'
         - key: CHIHIRO_AVAILABLE_VERSIONS
-          value: 'v1.36.1,v1.37.3,v1.37.2,v1.37.1,v1.36.3,v1.35.4'
+          value: 'v1.36.1,v1.37.4,v1.37.3,v1.37.2,v1.37.1,v1.36.3,v1.35.4'
         - key: CHIHIRO_MAX_CLUSTERS
           value: '5'
         - key: CHIHIRO_MAX_TOTAL_NODES
@@ -1539,7 +1539,7 @@ spec:
                     - value: "hephaestus-kaas-26.05-{{ chihiro.version }}"
                       label: "26.05"
                       constrain:
-                        version: ["v1.37.3"]
+                        version: ["v1.37.4", "v1.37.3"]
                   default: "hephaestus-kaas-26.05-{{ chihiro.version }}"
                   editable: true
                   path: "spec.topology.variables[2].value"
@@ -1770,7 +1770,7 @@ spec:
         - key: CHIHIRO_CREATOR_GROUPS
           value: 'kube-admin'
         - key: CHIHIRO_AVAILABLE_VERSIONS
-          value: 'v1.36.1,v1.37.3,v1.37.2,v1.37.1,v1.36.3,v1.35.4'
+          value: 'v1.36.1,v1.37.4,v1.37.3,v1.37.2,v1.37.1,v1.36.3,v1.35.4'
         - key: CHIHIRO_MAX_CLUSTERS
           value: '5'
         - key: CHIHIRO_MAX_TOTAL_NODES
