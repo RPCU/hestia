@@ -364,7 +364,9 @@ standard`: development → staging → {production, public}.
     the UI contract for argus**: `cluster.template` emits a CAPI `Cluster` in ns
     `mgmt` with the `sveltos.argus.rpcu.io/*` add-on labels and the
     `capo-version` annotation. Changing a toggle here without the matching
-    ClusterProfile in argus produces a label nothing consumes.
+    ClusterProfile in argus produces a label nothing consumes. Its Kubernetes
+    versions and `imagename` options are **bot-maintained** (see "chihiro ↔ argus
+    coupling", §8).
   - **projects/testing/birthday.yaml** — the `birthday` Component
     (`deployment/web-application`): a one-page birthday countdown with an
     "I owe you a birthday drink" I.O.U. card, from
@@ -917,11 +919,29 @@ workflow-templates-gen`). Local edits are lost on the next regeneration — put
   `oidc-cluster-admin` + Kyverno, together with `oidc-rbac`). Clusters created
   elsewhere get the label by hand.
 - `imagename` options carry `constrain: {version: [...]}` bindings to the
-  Kubernetes versions in `CHIHIRO_AVAILABLE_VERSIONS` (`v1.36.1,v1.37.1,v1.36.3,v1.35.4`;
-  the first is the default for new clusters). Each version needs a matching
-  `imagename` option (`constrain: version`) and Glance image, published by the
-  hephaestus CI as `hephaestus-kaas-<release>-v<k8s>`.
-  Adding a version means updating both, plus the image names.
+  Kubernetes versions in `CHIHIRO_AVAILABLE_VERSIONS` (as of 2026-12-14:
+  `v1.36.1,v1.37.4,v1.37.3,v1.37.2,v1.37.1,v1.36.3,v1.35.4`; the first is the
+  default for new clusters). Each version needs a matching `imagename` option
+  and a Glance image, published by the hephaestus CI as
+  `hephaestus-kaas[-<rev>]-<release>-v<k8s>` (`<rev>` only from 2 up). Option
+  labels are `<release>[-<rev>]`. Current options: `25.11` → v1.35.4,
+  `26.05-2` → v1.37.2/v1.37.1/v1.36.1, `26.05-3` → v1.36.3, `26.05` →
+  v1.37.4/v1.37.3.
+- **These versions are synced by a bot — do not hand-edit them casually.**
+  The `chihiro` job of hephaestus's `.github/workflows/openstack-image.yaml`
+  runs after each image publish. It pipes `openstack image list` into
+  hephaestus `scripts/updateChihiroVersions`, which edits this file as text.
+  For each version the newest image wins (highest release, then highest rev),
+  and the version moves into that image's option. New versions go in after
+  the first `CHIHIRO_AVAILABLE_VERSIONS` entry, so the default never changes,
+  and nothing is ever removed. The result is applied to all four bindings. The
+  job opens a PR from branch `hephaestus-chihiro-versions` as `rpcu-bot[bot]`
+  and rebase-merges it itself (hestia has auto-merge disabled and `main`
+  unprotected), titled `feat(chihiro): sync Kubernetes versions with
+  hephaestus Glance images`. Removing a version, or changing the default or an
+  option's format, is still a manual edit. Keep the option layout (`value`,
+  `label`, `constrain.version` on consecutive lines, options directly followed
+  by `default: "hephaestus-kaas…"`): the script refuses to edit anything else.
 - The `rbac/capi-viewer` trait grants **cluster create/update/patch/delete** on
   `cluster.x-k8s.io` — that is a genuine cluster-lifecycle privilege on the
   management cluster, scoped to chihiro's own ServiceAccount. Do not widen it.
@@ -942,7 +962,7 @@ onto a cluster whose infrastructure is owned by argus.
 
 ---
 
-**Last Updated**: 2026-11-14 — letter production/public read `LETTER_PIN` from birthday's portal secrets `birthday-production`/`birthday-public` (key `pin`, shared PIN). Earlier the same day: added the `letter` component (projects/testing/letter.yaml; apology letter with Claude-written notes, prebuilt-image pipeline like birthday, `letter.<domain>` hostnames, CephFS Claude login volume in production/public). Earlier (2026-11-07): `http-route` trait gains `requestTimeout` (default 15s); birthday's hostname routes use 180s for the streamed chat (public 504s). Earlier (2026-10-21): birthday production/public bindings are UI-owned (`ssa: IfNotPresent`); birthday production/public also leave name/date/teaser unset; birthday production/public no longer set `BIRTHDAY_MESSAGE`/`BIRTHDAY_SECRET_INTRO` (app defaults); birthday's gift-card secret is PIN-guarded (`BIRTHDAY_SECRET_PIN`, portal key `pin` in production/public); mgmt DataPlane uses the dedicated `openchoreo-vault` secret store (portal secrets to mgmt got 403); birthday bindings right-sized (5m/32Mi → 100m/64Mi); birthday's hidden extra `BIRTHDAY_SECRET` comes from portal-managed OpenChoreo secrets in production/public (message back in git, production dated today); birthday bindings set `BIRTHDAY_TEASER` and `BIRTHDAY_OPEN_DAYS`; added the `birthday` component (projects/testing/birthday.yaml; countdown page, prebuilt-image pipeline like chihiro, `<name>.<domain>` hostnames). Earlier (2026-10-04): chihiro offers Kubernetes `v1.37.1` and `v1.36.3` (images `hephaestus-kaas-26.05-v<k8s>`; `v1.36.1` stays the default). Earlier: chihiro autobuild: `autoBuild: true`,
+**Last Updated**: 2026-12-22 — docs only: chihiro's Kubernetes versions/`imagename` options are synced by the hephaestus `chihiro` CI job (`scripts/updateChihiroVersions`, `rpcu-bot[bot]` PRs, merged directly); version list refreshed (bot added `v1.37.2` 2026-10-30, `v1.37.3` 2026-12-07, `v1.37.4` 2026-12-14; image names may carry a `-<rev>` prefix). Earlier (2026-11-14): letter production/public read `LETTER_PIN` from birthday's portal secrets `birthday-production`/`birthday-public` (key `pin`, shared PIN). Earlier the same day: added the `letter` component (projects/testing/letter.yaml; apology letter with Claude-written notes, prebuilt-image pipeline like birthday, `letter.<domain>` hostnames, CephFS Claude login volume in production/public). Earlier (2026-11-07): `http-route` trait gains `requestTimeout` (default 15s); birthday's hostname routes use 180s for the streamed chat (public 504s). Earlier (2026-10-21): birthday production/public bindings are UI-owned (`ssa: IfNotPresent`); birthday production/public also leave name/date/teaser unset; birthday production/public no longer set `BIRTHDAY_MESSAGE`/`BIRTHDAY_SECRET_INTRO` (app defaults); birthday's gift-card secret is PIN-guarded (`BIRTHDAY_SECRET_PIN`, portal key `pin` in production/public); mgmt DataPlane uses the dedicated `openchoreo-vault` secret store (portal secrets to mgmt got 403); birthday bindings right-sized (5m/32Mi → 100m/64Mi); birthday's hidden extra `BIRTHDAY_SECRET` comes from portal-managed OpenChoreo secrets in production/public (message back in git, production dated today); birthday bindings set `BIRTHDAY_TEASER` and `BIRTHDAY_OPEN_DAYS`; added the `birthday` component (projects/testing/birthday.yaml; countdown page, prebuilt-image pipeline like chihiro, `<name>.<domain>` hostnames). Earlier (2026-10-04): chihiro offers Kubernetes `v1.37.1` and `v1.36.3` (images `hephaestus-kaas-26.05-v<k8s>`; `v1.36.1` stays the default). Earlier: chihiro autobuild: `autoBuild: true`,
 `appPath` unset, `git-webhook-secrets` ExternalSecret; GitHub webhook reaches
 openchoreo-api through atlas's `openchoreo.rpcu.io` route. Earlier: DataPlanes as code (mgmt, production, test;
 clientCA from argus's shared agent CA), `public` environment (production
