@@ -1,0 +1,224 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  name: volsync-ui
+  namespace: rpcu
+  annotations:
+    openchoreo.dev/display-name: 'Backups (VolSync)'
+  labels:
+    openchoreo.dev/project: testing
+spec:
+  owner:
+    projectName: testing
+  componentType:
+    kind: ComponentType
+    name: deployment/web-application
+  # Same pipeline as letter: push to main -> GitHub webhook -> autobuild ->
+  # WorkflowRun, which waits for the image GitHub Actions pushes to
+  # zot.rpcu.io/public/volsync-ui.
+  autoBuild: true
+  autoDeploy: true
+  workflow:
+    kind: ClusterWorkflow
+    name: prebuilt-image
+    parameters:
+      repository:
+        url: https://github.com/RPCU/volsync-ui
+        # appPath left unset on purpose, see chihiro.yaml.
+        revision:
+          branch: main
+  traits:
+    # The only route: workload.yaml asks for no external visibility, or this
+    # admin page would get a generated public *.rpcu.io address.
+    - kind: Trait
+      name: http-route
+      instanceName: hostname
+    # Lists the backups' definitions and starts one (spec.trigger.manual). No
+    # access to Secrets: the storage credentials come from Vault, below.
+    - kind: Trait
+      name: rbac
+      instanceName: volsync
+      parameters:
+        rules:
+          - apiGroups: ['volsync.backube']
+            resources: ['replicationsources']
+            verbs: ['get', 'list', 'patch']
+---
+# The backups live on the production cluster, so only `public` (that cluster)
+# is the real thing. development and staging are steps of the pipeline: made-up
+# data, undeployed. There is no `production` binding (the mgmt cluster has no
+# VolSync).
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: volsync-ui-development
+  name: volsync-ui-development
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: volsync-ui
+  environment: development
+  state: Undeploy
+  componentTypeEnvironmentConfigs:
+    resources:
+      requests:
+        cpu: 5m
+        memory: 16Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: false
+  workloadOverrides:
+    container:
+      env:
+        - key: VOLSYNC_UI_DEMO
+          value: 'true'
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: volsync-ui-staging
+  name: volsync-ui-staging
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: volsync-ui
+  environment: staging
+  state: Undeploy
+  componentTypeEnvironmentConfigs:
+    resources:
+      requests:
+        cpu: 5m
+        memory: 16Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: false
+  workloadOverrides:
+    container:
+      env:
+        - key: VOLSYNC_UI_DEMO
+          value: 'true'
+---
+# `public` is the environment on the production cluster; the page itself is
+# internal (https gateway, NetBird only) and for the rpcu-admin group.
+# releaseName is set by promotion, not in git.
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: volsync-ui-public
+  name: volsync-ui-public
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: volsync-ui
+  environment: public
+  componentTypeEnvironmentConfigs:
+    # The app takes ~15Mi; each restic run, four at most plus downloads,
+    # 100Mi or so.
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        cpu: '1'
+        memory: 1Gi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: true
+      hostnames: ['volsync.production.rpcu.lan']
+      gatewayName: https
+      sectionName: https
+      # Covers whole downloads.
+      requestTimeout: '3h'
+  workloadOverrides:
+    container:
+      env:
+        - key: VOLSYNC_UI_PUBLIC_URL
+          value: 'https://volsync.production.rpcu.lan'
+        - key: VOLSYNC_UI_OIDC_ISSUER
+          value: 'https://rpcu-gabeck.eu1.zitadel.cloud'
+        - key: VOLSYNC_UI_ADMIN_GROUP
+          value: 'rpcu-admin'
+        - key: VOLSYNC_UI_REPOSITORY_BASE
+          value: 's3:https://garage.rpcu.io:3943/rpcu-backups'
+        - key: VOLSYNC_UI_OIDC_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: volsync-ui
+              key: clientId
+        - key: VOLSYNC_UI_OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: volsync-ui
+              key: clientSecret
+        - key: VOLSYNC_UI_RESTIC_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: volsync-ui
+              key: resticPassword
+        - key: VOLSYNC_UI_S3_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: volsync-ui
+              key: accessKeyId
+        - key: VOLSYNC_UI_S3_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: volsync-ui
+              key: secretAccessKey
+        - key: VOLSYNC_UI_CA_CERT
+          valueFrom:
+            secretKeyRef:
+              name: volsync-ui
+              key: caCert
+---
+# Vault secrets-production. volsync-ui/oidc is pushed by atlas
+# (crossplane/oidc-volsync-ui.yaml), volsync/garage is what the backups use.
+apiVersion: openchoreo.dev/v1alpha1
+kind: SecretReference
+metadata:
+  name: volsync-ui
+  namespace: rpcu
+spec:
+  targetPlane:
+    kind: DataPlane
+    name: production
+  refreshInterval: 1h
+  template:
+    type: Opaque
+  data:
+    - secretKey: clientId
+      remoteRef:
+        key: volsync-ui/oidc
+        property: clientId
+    - secretKey: clientSecret
+      remoteRef:
+        key: volsync-ui/oidc
+        property: clientSecret
+    - secretKey: resticPassword
+      remoteRef:
+        key: volsync/garage
+        property: restic-password
+    - secretKey: accessKeyId
+      remoteRef:
+        key: volsync/garage
+        property: access-key-id
+    - secretKey: secretAccessKey
+      remoteRef:
+        key: volsync/garage
+        property: secret-access-key
+    - secretKey: caCert
+      remoteRef:
+        key: volsync/garage
+        property: ca.crt
