@@ -68,7 +68,7 @@ pointers** (to a subdirectory) and **inline HelmReleases/CRs**:
     `kustomize.toolkit.fluxcd.io/prune: disabled` so a bad reconcile can never
     garbage-collect the sync loop itself. Do NOT remove that annotation.
 - **cnpg.yaml** → Kustomization `cnpg` (`wait: true`, 5m) → `cnpg/`:
-  HelmRepository `cloudnative-pg` (https) + HelmRelease `cloudnative-pg` v0.29.0
+  HelmRepository `cloudnative-pg` (https) + HelmRelease `cloudnative-pg` v0.30.0
   in ns `cnpg-system`, `install.crds: Create` / `upgrade.crds: CreateReplace`,
   50m/200Mi. `wait: true` here is deliberate — the Backstage `Cluster` CR in
   openchoreo-requirements needs the CNPG CRDs.
@@ -104,7 +104,7 @@ pointers** (to a subdirectory) and **inline HelmReleases/CRs**:
 - **thunderid.yaml** → Kustomization `thunderid`
   (`dependsOn: openchoreo-requirements`, 10m interval/timeout) → `thunderid/`:
   OCI HelmRepository `thunder-id` (`oci://ghcr.io/thunder-id/helm-charts`) +
-  HelmRelease `thunderid` v1.0.0 (`targetNamespace: thunderid`,
+  HelmRelease `thunderid` v1.1.2 (`targetNamespace: thunderid`,
   `upgrade.remediation.retries: 3`). Values are injected through a
   `configMapGenerator`-built ConfigMap `thunderid-values`
   (`disableNameSuffixHash: true`) rather than inline `values:` — edit
@@ -191,7 +191,7 @@ wss://cluster-gateway.platform.rpcu.lan/ws` — the agent uses the external
   `...svc.platform.local:8080`, hostname `observer.platform.rpcu.lan`,
   `AUTHZ_TIMEOUT=30s`, CORS for the console.
 - **openchoreo-observability-modules.yaml** — HelmRelease
-  `observability-metrics-prometheus` v0.6.1 —
+  `observability-metrics-prometheus` v0.9.5 —
   `global.installationMode: multiClusterReceiver`, hostname
   `prometheus.platform.rpcu.lan`, prometheus-operator 20m/64Mi → 256Mi (the
   module default caps it at 60Mi and it OOMs). The OpenSearch logs and traces
@@ -441,7 +441,7 @@ standard`: development → staging → {production, public}.
   - `cluster-workflow-templates/argo/` — the Argo `ClusterWorkflowTemplate`
     building blocks. All build steps write `/mnt/vol/app-image.tar` and read
     `/mnt/vol/source`, so they are interchangeable.
-    - `checkout-source.yaml` — `checkout`, `alpine/git:v2.52.0`. Optional git
+    - `checkout-source.yaml` — `checkout`, `alpine/git:v2.56.1`. Optional git
       Secret supports `ssh-privatekey` (incl. CodeCommit key IDs) or
       basic-auth (URL-encoded into an HTTPS remote). Shallow clone by commit or
       branch; outputs an 8-char `git-revision` and a `git-tag` (the git tag
@@ -450,11 +450,11 @@ standard`: development → staging → {production, public}.
       `make workflow-templates-gen`, DO NOT EDIT.** Holds
       `paketo-buildpacks-build`, `gcp-buildpacks-build`,
       `ballerina-buildpack-build`, `containerfile-build`. All run
-      `ghcr.io/openchoreo/podman-runner:v1.2` **privileged** with
+      `ghcr.io/openchoreo/podman-runner:v1.3` **privileged** with
       `hostUsers: false` and a 10Gi emptyDir at `/storage`. Builders and run
       images are pinned by digest.
     - `nix-build.yaml` — RPCU-authored `nix-build`. Drop-in replacement for
-      `containerfile-build`, but **unprivileged**: `nixos/nix:2.24.9`,
+      `containerfile-build`, but **unprivileged**: `nixos/nix:2.36.1`,
       `sandbox = false`, classic `nix-build` (experimental features off) against
       the pinned `nixos-26.05` channel. Handles both `streamLayeredImage` (an
       executable that streams the tar to stdout) and `buildLayeredImage` (a tar
@@ -547,7 +547,7 @@ standard`: development → staging → {production, public}.
   the RPCU `nix-builder`.
 - **Registry**: self-hosted zot at `zot.rpcu.io/public` (anonymous pull, push
   via htpasswd creds from Vault).
-- **Data**: CloudNativePG 0.29.0 (Backstage Postgres), Prometheus for metrics.
+- **Data**: CloudNativePG 0.30.0 (Backstage Postgres), Prometheus for metrics.
 - **Secrets**: External Secrets Operator with the `vault-backend`
   ClusterSecretStore (**provided by argus**).
 - **Certs / ingress**: cert-manager `vault-issuer` ClusterIssuer and
@@ -563,10 +563,10 @@ standard`: development → staging → {production, public}.
 | openchoreo-observability-plane     | 1.3.5   | oci://ghcr.io/openchoreo/helm-charts           |
 | observability-metrics-prometheus   | 0.6.1   | oci://ghcr.io/openchoreo/helm-charts           |
 | thunderid                          | 1.0.0   | oci://ghcr.io/thunder-id/helm-charts           |
-| cloudnative-pg                     | 0.29.0  | cloudnative-pg.github.io/charts                |
+| cloudnative-pg                     | 0.30.0  | cloudnative-pg.github.io/charts                |
 
-Pinned images: `ghcr.io/openchoreo/podman-runner:v1.2`, `nixos/nix:2.24.9`,
-`alpine/git:v2.52.0`, `quay.io/brancz/kube-rbac-proxy:v0.15.0`,
+Pinned images: `ghcr.io/openchoreo/podman-runner:v1.3`, `nixos/nix:2.36.1`,
+`alpine/git:v2.56.1`, `quay.io/brancz/kube-rbac-proxy:v0.15.0`,
 `ghcr.io/openchoreo/openchoreo-cli:latest-dev` (**floating tag**), buildpack
 builder/run images pinned by sha256 digest.
 
@@ -902,7 +902,7 @@ onto a cluster whose infrastructure is owned by argus.
 
 ---
 
-**Last Updated**: 2026-12-25 — Renovate (`renovate.json5`, `.github/workflows/renovate.yaml`, same setup as argus/atlas) opens update PRs for charts and pipeline images. Earlier: OpenChoreo 1.2.2 → 1.3.5 (finalizers honour `clientCA.secretKeyRef`; service accounts are now matched on the `client_id` claim; CRDs upgraded with the chart). Earlier: `ClusterObservabilityPlane` clientCA read live from `cluster-agent-tls` (the pinned copy had expired). Earlier: ExternalSecrets refresh every 1h instead of 15s (each read is a Vault login, ~8 raft writes; after a Vault change, annotate the ExternalSecret with `force-sync` to apply it now); Chihiro CPU limit 500m. Earlier: project `testing` shown as "RPCU Apps". Earlier: OpenSearch (logs, traces, log alerts) removed. Earlier: announce: Discord webhook from Vault. Earlier: new `announce` Component (homepage messages, `announce.production.rpcu.lan`). Earlier: new `tally` Component (shared bills, `tally.production.rpcu.lan`). Earlier: volsync-ui: Postgres backups and restores. Earlier (2026-12-24): new `volsync-ui` Component (backups web UI, `volsync.production.rpcu.lan`). Earlier (2026-12-22): docs only: chihiro's Kubernetes versions/`imagename` options are synced by the hephaestus `chihiro` CI job (`scripts/updateChihiroVersions`, `rpcu-bot[bot]` PRs, merged directly); version list refreshed (bot added `v1.37.2` 2026-10-30, `v1.37.3` 2026-12-07, `v1.37.4` 2026-12-14; image names may carry a `-<rev>` prefix). Earlier (2026-11-14): letter production/public read `LETTER_PIN` from birthday's portal secrets `birthday-production`/`birthday-public` (key `pin`, shared PIN). Earlier the same day: added the `letter` component (projects/testing/letter.yaml; apology letter with Claude-written notes, prebuilt-image pipeline like birthday, `letter.<domain>` hostnames, CephFS Claude login volume in production/public). Earlier (2026-11-07): `http-route` trait gains `requestTimeout` (default 15s); birthday's hostname routes use 180s for the streamed chat (public 504s). Earlier (2026-10-21): birthday production/public bindings are UI-owned (`ssa: IfNotPresent`); birthday production/public also leave name/date/teaser unset; birthday production/public no longer set `BIRTHDAY_MESSAGE`/`BIRTHDAY_SECRET_INTRO` (app defaults); birthday's gift-card secret is PIN-guarded (`BIRTHDAY_SECRET_PIN`, portal key `pin` in production/public); mgmt DataPlane uses the dedicated `openchoreo-vault` secret store (portal secrets to mgmt got 403); birthday bindings right-sized (5m/32Mi → 100m/64Mi); birthday's hidden extra `BIRTHDAY_SECRET` comes from portal-managed OpenChoreo secrets in production/public (message back in git, production dated today); birthday bindings set `BIRTHDAY_TEASER` and `BIRTHDAY_OPEN_DAYS`; added the `birthday` component (projects/testing/birthday.yaml; countdown page, prebuilt-image pipeline like chihiro, `<name>.<domain>` hostnames). Earlier (2026-10-04): chihiro offers Kubernetes `v1.37.1` and `v1.36.3` (images `hephaestus-kaas-26.05-v<k8s>`; `v1.36.1` stays the default). Earlier: chihiro autobuild: `autoBuild: true`,
+**Last Updated**: 2026-12-25 — ThunderID 1.1.2, metrics module 0.9.5 (with its CRDs: `upgrade.crds: CreateReplace`), CNPG 0.30.0, newer pipeline images. Earlier: Renovate (`renovate.json5`, `.github/workflows/renovate.yaml`, same setup as argus/atlas) opens update PRs for charts and pipeline images. Earlier: OpenChoreo 1.2.2 → 1.3.5 (finalizers honour `clientCA.secretKeyRef`; service accounts are now matched on the `client_id` claim; CRDs upgraded with the chart). Earlier: `ClusterObservabilityPlane` clientCA read live from `cluster-agent-tls` (the pinned copy had expired). Earlier: ExternalSecrets refresh every 1h instead of 15s (each read is a Vault login, ~8 raft writes; after a Vault change, annotate the ExternalSecret with `force-sync` to apply it now); Chihiro CPU limit 500m. Earlier: project `testing` shown as "RPCU Apps". Earlier: OpenSearch (logs, traces, log alerts) removed. Earlier: announce: Discord webhook from Vault. Earlier: new `announce` Component (homepage messages, `announce.production.rpcu.lan`). Earlier: new `tally` Component (shared bills, `tally.production.rpcu.lan`). Earlier: volsync-ui: Postgres backups and restores. Earlier (2026-12-24): new `volsync-ui` Component (backups web UI, `volsync.production.rpcu.lan`). Earlier (2026-12-22): docs only: chihiro's Kubernetes versions/`imagename` options are synced by the hephaestus `chihiro` CI job (`scripts/updateChihiroVersions`, `rpcu-bot[bot]` PRs, merged directly); version list refreshed (bot added `v1.37.2` 2026-10-30, `v1.37.3` 2026-12-07, `v1.37.4` 2026-12-14; image names may carry a `-<rev>` prefix). Earlier (2026-11-14): letter production/public read `LETTER_PIN` from birthday's portal secrets `birthday-production`/`birthday-public` (key `pin`, shared PIN). Earlier the same day: added the `letter` component (projects/testing/letter.yaml; apology letter with Claude-written notes, prebuilt-image pipeline like birthday, `letter.<domain>` hostnames, CephFS Claude login volume in production/public). Earlier (2026-11-07): `http-route` trait gains `requestTimeout` (default 15s); birthday's hostname routes use 180s for the streamed chat (public 504s). Earlier (2026-10-21): birthday production/public bindings are UI-owned (`ssa: IfNotPresent`); birthday production/public also leave name/date/teaser unset; birthday production/public no longer set `BIRTHDAY_MESSAGE`/`BIRTHDAY_SECRET_INTRO` (app defaults); birthday's gift-card secret is PIN-guarded (`BIRTHDAY_SECRET_PIN`, portal key `pin` in production/public); mgmt DataPlane uses the dedicated `openchoreo-vault` secret store (portal secrets to mgmt got 403); birthday bindings right-sized (5m/32Mi → 100m/64Mi); birthday's hidden extra `BIRTHDAY_SECRET` comes from portal-managed OpenChoreo secrets in production/public (message back in git, production dated today); birthday bindings set `BIRTHDAY_TEASER` and `BIRTHDAY_OPEN_DAYS`; added the `birthday` component (projects/testing/birthday.yaml; countdown page, prebuilt-image pipeline like chihiro, `<name>.<domain>` hostnames). Earlier (2026-10-04): chihiro offers Kubernetes `v1.37.1` and `v1.36.3` (images `hephaestus-kaas-26.05-v<k8s>`; `v1.36.1` stays the default). Earlier: chihiro autobuild: `autoBuild: true`,
 `appPath` unset, `git-webhook-secrets` ExternalSecret; GitHub webhook reaches
 openchoreo-api through atlas's `openchoreo.rpcu.io` route. Earlier: DataPlanes as code (mgmt, production, test;
 clientCA from argus's shared agent CA), `public` environment (production
