@@ -1,0 +1,186 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  name: announce
+  namespace: rpcu
+  annotations:
+    openchoreo.dev/display-name: 'Announcements'
+  labels:
+    openchoreo.dev/project: testing
+spec:
+  owner:
+    projectName: testing
+  componentType:
+    kind: ComponentType
+    name: deployment/web-application
+  # Same pipeline as letter: push to main -> GitHub webhook -> autobuild ->
+  # WorkflowRun, which waits for the image GitHub Actions pushes to
+  # zot.rpcu.io/public/announce.
+  autoBuild: true
+  autoDeploy: true
+  workflow:
+    kind: ClusterWorkflow
+    name: prebuilt-image
+    parameters:
+      repository:
+        url: https://github.com/RPCU/announce
+        # appPath left unset on purpose, see chihiro.yaml.
+        revision:
+          branch: main
+  traits:
+    # The only route: workload.yaml asks for no external visibility, or the
+    # page would get a generated public *.rpcu.io address.
+    - kind: Trait
+      name: http-route
+      instanceName: hostname
+    # The messages, one JSON file: one replica only.
+    - kind: Trait
+      name: persistent-volume
+      instanceName: data
+      parameters:
+        mountPath: /data
+        fsGroup: 65532
+---
+# Only `public` (the production cluster) is the real thing. development and
+# staging are steps of the pipeline: made-up data, undeployed.
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: announce-development
+  name: announce-development
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: announce
+  environment: development
+  state: Undeploy
+  componentTypeEnvironmentConfigs:
+    resources:
+      requests:
+        cpu: 5m
+        memory: 16Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: false
+    data:
+      enabled: false
+  workloadOverrides:
+    container:
+      env:
+        - key: ANNOUNCE_DEMO
+          value: 'true'
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: announce-staging
+  name: announce-staging
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: announce
+  environment: staging
+  state: Undeploy
+  componentTypeEnvironmentConfigs:
+    resources:
+      requests:
+        cpu: 5m
+        memory: 16Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: false
+    data:
+      enabled: false
+  workloadOverrides:
+    container:
+      env:
+        - key: ANNOUNCE_DEMO
+          value: 'true'
+---
+# `public` is the environment on the production cluster; the page itself is
+# internal (https gateway, NetBird only) and for the rpcu-admin group. Glance
+# (atlas) reads `/feed` there and shows the messages on the public homepage.
+# releaseName is set by promotion, not in git.
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: announce-public
+  name: announce-public
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: announce
+  environment: public
+  componentTypeEnvironmentConfigs:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 5m
+        memory: 24Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: true
+      hostnames: ['announce.production.rpcu.lan']
+      gatewayName: https
+      sectionName: https
+    data:
+      enabled: true
+  workloadOverrides:
+    container:
+      env:
+        - key: ANNOUNCE_PUBLIC_URL
+          value: 'https://announce.production.rpcu.lan'
+        - key: ANNOUNCE_OIDC_ISSUER
+          value: 'https://rpcu-gabeck.eu1.zitadel.cloud'
+        - key: ANNOUNCE_ADMIN_GROUP
+          value: 'rpcu-admin'
+        - key: ANNOUNCE_TIMEZONE
+          value: 'Europe/Paris'
+        - key: ANNOUNCE_OIDC_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: announce
+              key: clientId
+        - key: ANNOUNCE_OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: announce
+              key: clientSecret
+---
+# Vault secrets-production, pushed by atlas (crossplane/oidc-announce.yaml).
+apiVersion: openchoreo.dev/v1alpha1
+kind: SecretReference
+metadata:
+  name: announce
+  namespace: rpcu
+spec:
+  targetPlane:
+    kind: DataPlane
+    name: production
+  refreshInterval: 1h
+  template:
+    type: Opaque
+  data:
+    - secretKey: clientId
+      remoteRef:
+        key: announce/oidc
+        property: clientId
+    - secretKey: clientSecret
+      remoteRef:
+        key: announce/oidc
+        property: clientSecret
