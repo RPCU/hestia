@@ -186,11 +186,10 @@ wss://cluster-gateway.platform.rpcu.lan/ws` — the agent uses the external
   controller 100m/128Mi → 500m/512Mi.
 - **openchoreo-observability-plane.yaml** — HelmRelease v1.2.2 (ns
   openchoreo-observability-plane). Same cluster-agent pattern with
-  `planeID: observability`. Observer: OpenSearch admin creds + `observer-secret`,
+  `planeID: observability`. Observer: `observer-secret`,
   OAuth client `openchoreo-observer-resource-reader-client`, control-plane API at
   `...svc.platform.local:8080`, hostname `observer.platform.rpcu.lan`,
-  `AUTHZ_TIMEOUT=30s`, CORS for the console. Gateway adds **TLS passthrough** on
-  `opensearch.platform.rpcu.lan:9443` for remote collectors.
+  `AUTHZ_TIMEOUT=30s`, CORS for the console.
 - **openchoreo-observability-modules.yaml** — HelmRelease
   `observability-metrics-prometheus` v0.6.1 —
   `global.installationMode: multiClusterReceiver`, hostname
@@ -547,8 +546,7 @@ standard`: development → staging → {production, public}.
   the RPCU `nix-builder`.
 - **Registry**: self-hosted zot at `zot.rpcu.io/public` (anonymous pull, push
   via htpasswd creds from Vault).
-- **Data**: CloudNativePG 0.29.0 (Backstage Postgres), OpenSearch (via
-  opensearch-k8s-operator 2.8.0) for logs + traces, Prometheus for metrics.
+- **Data**: CloudNativePG 0.29.0 (Backstage Postgres), Prometheus for metrics.
 - **Secrets**: External Secrets Operator with the `vault-backend`
   ClusterSecretStore (**provided by argus**).
 - **Certs / ingress**: cert-manager `vault-issuer` ClusterIssuer and
@@ -562,12 +560,9 @@ standard`: development → staging → {production, public}.
 | openchoreo-control-plane           | 1.2.2   | oci://ghcr.io/openchoreo/helm-charts           |
 | openchoreo-workflow-plane          | 1.2.2   | oci://ghcr.io/openchoreo/helm-charts           |
 | openchoreo-observability-plane     | 1.2.2   | oci://ghcr.io/openchoreo/helm-charts           |
-| observability-logs-opensearch      | 0.5.3   | oci://ghcr.io/openchoreo/helm-charts           |
 | observability-metrics-prometheus   | 0.6.1   | oci://ghcr.io/openchoreo/helm-charts           |
-| observability-tracing-opensearch   | 0.6.0   | oci://ghcr.io/openchoreo/helm-charts           |
 | thunderid                          | 1.0.0   | oci://ghcr.io/thunder-id/helm-charts           |
 | cloudnative-pg                     | 0.29.0  | cloudnative-pg.github.io/charts                |
-| opensearch-operator                | 2.8.0   | opensearch-project.github.io/opensearch-k8s-operator |
 
 Pinned images: `ghcr.io/openchoreo/podman-runner:v1.2`, `nixos/nix:2.24.9`,
 `alpine/git:v2.52.0`, `quay.io/brancz/kube-rbac-proxy:v0.15.0`,
@@ -585,11 +580,10 @@ Kustomizations 5m; HelmReleases 5m (cnpg + its HelmRepository 1h).
 - **Git**: `git@github.com:RPCU/hestia.git` (the in-cluster GitRepository uses
   the HTTPS URL), branch `main`. Single author history, 60 commits, no CI.
 - **Cluster domain**: `platform.local`, **not** `cluster.local`. Set on the
-  control plane (`kubernetesClusterDomain`), observability plane and the
-  OpenSearch operator (`manager.dnsBase`).
+  control plane (`kubernetesClusterDomain`) and observability plane.
 - **DNS**: everything platform-facing is `*.platform.rpcu.lan` —
   `api` (OpenChoreo API), `console` (Backstage), `thunderid`, `observer`,
-  `prometheus`, `otel`, `opensearch` (TLS passthrough :9443),
+  `prometheus`,
   `cluster-gateway` (agent WSS + TLSRoute). Tenant workloads get
   `<env>-<ns>.<gatewayHost>` (service) or an `oc_dns_label` subdomain (webapp).
 - **Namespaces**: `flux-system` (all HelmReleases and Kustomizations live here),
@@ -598,7 +592,7 @@ Kustomizations 5m; HelmReleases 5m (cnpg + its HelmRepository 1h).
   control-plane namespace).
 - **Vault keys consumed** (must exist before Flux converges):
   `backstage/db` (username, password), `backstage/bootstrap` (client-secret),
-  `opensearch` (username, password, writer-password), `observer` (client-secret),
+  `opensearch` (username, password), `observer` (client-secret),
   `thunderid` (admin-password, zitadel-client-secret, workflows-client-secret),
   `registry-push-secret` (value = a dockerconfigjson),
   `openchoreo/git-webhook` (github-secret).
@@ -617,19 +611,14 @@ guarantee — only `dependsOn` and `wait` are. The effective graph is:
 
 1. `fluxcd` (GitRepository + root Kustomization; self-managing).
 2. `cnpg` (`wait: true` → CNPG CRDs ready before anything uses them).
-3. `openchoreo-requirements` (namespaces, ExternalSecrets, certs, OpenSearch PKI,
+3. `openchoreo-requirements` (namespaces, ExternalSecrets, certs,
    Backstage DB).
 4. `thunderid` (`dependsOn: openchoreo-requirements`).
 5. `openchoreo-control-plane` (HelmRelease, `createNamespace`).
 6. `openchoreo-workflow-plane` (`dependsOn: openchoreo-control-plane`).
 7. `openchoreo-observability-plane` (**no `dependsOn`** — see Section 8).
-8. `opensearch-operator` (`dependsOn: openchoreo-observability-plane`).
-9. `observability-opensearch-users` (bare CRs, **no ordering** — see Section 8).
-10. `observability-logs-opensearch` (`dependsOn` observability-plane +
-    opensearch-operator) → `observability-tracing-opensearch`
-    (`dependsOn` logs); `observability-metrics-prometheus` (`dependsOn`
-    observability-plane).
-11. `openchoreo-resources` → `openchoreo-namespaces` (prune off) +
+8. `observability-metrics-prometheus` (`dependsOn` observability-plane).
+9. `openchoreo-resources` → `openchoreo-namespaces` (prune off) +
     `openchoreo-platform-shared` → `openchoreo-platform-rpcu` +
     `openchoreo-projects-rpcu`.
 
@@ -712,7 +701,7 @@ at render time by the OpenChoreo controller.
 
 Docs: <https://docs.rpcu.io/gitops/>. Upstream: openchoreo.dev,
 fluxcd.io, argo-workflows.readthedocs.io, cloudnative-pg.io,
-opensearch.org/docs, external-secrets.io, gateway-api.sigs.k8s.io.
+external-secrets.io, gateway-api.sigs.k8s.io.
 Sibling repo: `../argus` (cluster infrastructure) — read its `AGENTS.md` before
 assuming anything about cert-manager, Vault, kgateway or Sveltos.
 
@@ -732,14 +721,6 @@ their next render.
 
 ### Ordering & dependency gaps
 
-- **`observability-opensearch-users.yaml` has no ordering.** It contains bare
-  `OpensearchRole`/`OpensearchUser` CRs applied by the root `hestia`
-  Kustomization, while the CRDs arrive with the `opensearch-operator`
-  HelmRelease. On a cold bootstrap the root Kustomization fails with
-  `no matches for kind "OpensearchRole"` until the operator lands. It converges
-  by retry, but the whole root Kustomization is `Ready=False` meanwhile — do not
-  chase that as a separate bug. Moving these CRs into their own Kustomization
-  with `dependsOn: opensearch-operator` is the clean fix.
 - **`openchoreo-observability-plane` has no `dependsOn: openchoreo-control-plane`**
   even though it registers a cluster agent against the control plane's
   cluster-gateway and reuses the `openchoreo` HelmRepository. The workflow plane
@@ -786,37 +767,6 @@ their next render.
   Client mTLS still authenticates the caller and the hop never leaves the
   cluster. Fixing it properly means adding the internal SAN to the issuer's
   allowed domains in argus.
-- **OpenSearch needs ONE CA for three certs.** The chart issues
-  `opensearch-http`, `opensearch-transport` and `opensearch-admin` from a
-  namespaced Issuer named `openchoreo-observability-plane-ca-issuer` that it does
-  not create. Replacing the dedicated `opensearch-ca` with per-cert selfSigned
-  issuers breaks transport mTLS between nodes and admin authentication.
-- `generate-workload.yaml` and `publish-image` use `curl -sk` / accept the
-  platform CA implicitly. The `-k` is a known shortcut, not a requirement.
-
-### OpenSearch sizing
-
-- **3 masters is a hard floor, not redundancy theatre.** The operator seeds a
-  temporary bootstrap node then deletes it as soon as the StatefulSet pods
-  exist, relying on voting-config auto-reconfiguration. With one master the
-  handover loses quorum (bootstrap + master = 2 voters; removing the bootstrap
-  leaves a lone node that cannot elect itself) → permanent
-  `cluster_manager_not_discovered`.
-- **2Gi memory limits, not the chart's 900Mi/1Gi.** OpenSearch 3.3 ships ~25
-  plugins; auto heap ≈50% of the container plus off-heap (Netty direct buffers,
-  Lucene mmap, thread stacks) overflows the default → OOMKilled (137) crashloop.
-- **One data node** (was 2 until 2026-09-28; the platform idles at ~0.75 cores).
-  Every index uses `auto_expand_replicas` (0-1/0-2/0-20/0-all), which overrides
-  `number_of_replicas`, so replicas drop to 0 by themselves while the operator
-  drains the removed node; `cluster.default_number_of_replicas: 0` is set live for
-  indices created without it. Never add a catch-all `*` index template: the
-  otel-traces/container-logs/k8s-events templates are composable at priority 0,
-  so it clashes with or overrides their mappings. The masters can't follow: voting config only auto-shrinks
-  while >= 3 masters remain, and a lone master deadlocks the bootstrap (above).
-  A single-node cluster needs a fresh cluster (indices lost).
-- `observability-metrics-prometheus` caps prometheus-operator at 60Mi by default
-  and OOMs; the override to 64Mi/256Mi is required.
-
 ### ThunderID
 
 - **SQLite ⇒ exactly one replica.** `deployment.replicaCount: 1` and
@@ -941,7 +891,7 @@ workflow-templates-gen`). Local edits are lost on the next regeneration — put
 
 GitOps repo for RPCU's OpenChoreo-based internal developer platform: control
 plane + Backstage, Argo-based build pipelines (Dockerfile, buildpacks, Nix),
-OpenSearch/Prometheus observability, ThunderID OIDC federated to Zitadel, and
+Prometheus metrics, ThunderID OIDC federated to Zitadel, and
 the tenant abstractions (ComponentTypes, Traits, Workflows, Environments,
 Projects) developers actually consume. Reconciled by Flux at 1–10m intervals
 onto a cluster whose infrastructure is owned by argus.
@@ -977,7 +927,7 @@ current traps: the unordered `observability-opensearch-users` /
 the missing `DataPlane/test` and `chihiro-secrets`/`secrets`-trait references,
 the expiring inlined
 `ClusterObservabilityPlane` clientCA (valid to 2026-11-23), the deliberate
-`tls.insecure` cluster-gateway hops, the OpenSearch 3-master/2Gi sizing floors,
+`tls.insecure` cluster-gateway hops,
 ThunderID's single-replica SQLite + three load-bearing PVCs + pinned
 `consoleClient.resourceIdentifier` + remaining upstream demo credentials, the
 CEL `has()` requirement, the kgateway NetworkPolicy hole, and the
