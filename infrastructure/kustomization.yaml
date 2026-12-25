@@ -7,6 +7,5 @@ resources:
   - openchoreo-workflow-plane.yaml
   - openchoreo-observability-plane.yaml
   - opensearch-operator.yaml
-  - observability-opensearch-users.yaml
   - openchoreo-observability-modules.yaml
   - openchoreo-resources.yaml
