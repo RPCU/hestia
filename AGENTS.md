@@ -525,8 +525,8 @@ standard`: development → staging → {production, public}.
     `secretStoreRef: vault-backend`.
   - `infra/observability-planes/default.yaml` —
     `ClusterObservabilityPlane/default`, `planeID: observability`,
-    `observerURL: https://observer.platform.rpcu.lan`. **`clientCA` is an inlined
-    PEM**, not a `secretKeyRef` — see Section 8.
+    `observerURL: https://observer.platform.rpcu.lan`. `clientCA` via
+    `secretKeyRef` — see Section 8.
   - `authz/role-bindings/.gitkeep` — placeholder. `ClusterAuthzRoleBinding`s
     lived here; the workload-publisher binding was removed in `67a8f01` once it
     matched the chart default. New non-default bindings belong here.
@@ -751,17 +751,13 @@ their next render.
 
 ### Certificates & TLS
 
-- **The `ClusterObservabilityPlane` clientCA is an inlined PEM with an expiry.**
-  `openchoreo/platform-shared/infra/observability-planes/default.yaml` inlines
-  `cluster-agent-tls`'s CA because of
-  [openchoreo#4579](https://github.com/openchoreo/openchoreo/pull/4579): the
-  resolver only reads `clientCA.value`, so a `secretKeyRef` resolves to empty and
-  the control-plane finalizers fail with `agent mode must be enabled`. The
-  pinned cert is valid **2026-08-25 → 2026-11-23**. When
-  `clusterAgent.tls.generateCerts` rotates the CA (or the agent Secret is
-  recreated), this value must be refreshed by hand or the plane silently stops
-  authenticating. The workflow plane uses `secretKeyRef` and needs no such
-  workaround — do not "harmonise" them without re-testing.
+- **The `ClusterObservabilityPlane` clientCA is a `secretKeyRef`** to the live
+  `cluster-agent-tls`, like the workflow plane. It used to be an inlined PEM: the
+  cert was renewed, the pinned copy expired (2026-11-23), the agent was locked
+  out from 2026-12-05 and finalizers of deleted releases retried ~10×/s, over
+  half of the platform cluster's etcd writes. If `RenderedRelease`s hang in
+  deletion, check `status.agentConnection` of the plane first. An environment
+  whose cluster has no workers (`test`) has no agent, so deletions there hang too.
 - **`tls.insecure: true` on the in-cluster cluster-gateway hops is deliberate.**
   `vault-issuer` (pki-int) only signs `*.platform.rpcu.lan`, so the gateway's
   server cert has no `.svc` SAN and in-cluster clients cannot hostname-verify it.
@@ -902,7 +898,7 @@ onto a cluster whose infrastructure is owned by argus.
 
 ---
 
-**Last Updated**: 2026-12-25 — ExternalSecrets refresh every 1h instead of 15s (each read is a Vault login, ~8 raft writes; after a Vault change, annotate the ExternalSecret with `force-sync` to apply it now); Chihiro CPU limit 500m. Earlier: project `testing` shown as "RPCU Apps". Earlier: OpenSearch (logs, traces, log alerts) removed. Earlier: announce: Discord webhook from Vault. Earlier: new `announce` Component (homepage messages, `announce.production.rpcu.lan`). Earlier: new `tally` Component (shared bills, `tally.production.rpcu.lan`). Earlier: volsync-ui: Postgres backups and restores. Earlier (2026-12-24): new `volsync-ui` Component (backups web UI, `volsync.production.rpcu.lan`). Earlier (2026-12-22): docs only: chihiro's Kubernetes versions/`imagename` options are synced by the hephaestus `chihiro` CI job (`scripts/updateChihiroVersions`, `rpcu-bot[bot]` PRs, merged directly); version list refreshed (bot added `v1.37.2` 2026-10-30, `v1.37.3` 2026-12-07, `v1.37.4` 2026-12-14; image names may carry a `-<rev>` prefix). Earlier (2026-11-14): letter production/public read `LETTER_PIN` from birthday's portal secrets `birthday-production`/`birthday-public` (key `pin`, shared PIN). Earlier the same day: added the `letter` component (projects/testing/letter.yaml; apology letter with Claude-written notes, prebuilt-image pipeline like birthday, `letter.<domain>` hostnames, CephFS Claude login volume in production/public). Earlier (2026-11-07): `http-route` trait gains `requestTimeout` (default 15s); birthday's hostname routes use 180s for the streamed chat (public 504s). Earlier (2026-10-21): birthday production/public bindings are UI-owned (`ssa: IfNotPresent`); birthday production/public also leave name/date/teaser unset; birthday production/public no longer set `BIRTHDAY_MESSAGE`/`BIRTHDAY_SECRET_INTRO` (app defaults); birthday's gift-card secret is PIN-guarded (`BIRTHDAY_SECRET_PIN`, portal key `pin` in production/public); mgmt DataPlane uses the dedicated `openchoreo-vault` secret store (portal secrets to mgmt got 403); birthday bindings right-sized (5m/32Mi → 100m/64Mi); birthday's hidden extra `BIRTHDAY_SECRET` comes from portal-managed OpenChoreo secrets in production/public (message back in git, production dated today); birthday bindings set `BIRTHDAY_TEASER` and `BIRTHDAY_OPEN_DAYS`; added the `birthday` component (projects/testing/birthday.yaml; countdown page, prebuilt-image pipeline like chihiro, `<name>.<domain>` hostnames). Earlier (2026-10-04): chihiro offers Kubernetes `v1.37.1` and `v1.36.3` (images `hephaestus-kaas-26.05-v<k8s>`; `v1.36.1` stays the default). Earlier: chihiro autobuild: `autoBuild: true`,
+**Last Updated**: 2026-12-25 — `ClusterObservabilityPlane` clientCA read live from `cluster-agent-tls` (the pinned copy had expired). Earlier: ExternalSecrets refresh every 1h instead of 15s (each read is a Vault login, ~8 raft writes; after a Vault change, annotate the ExternalSecret with `force-sync` to apply it now); Chihiro CPU limit 500m. Earlier: project `testing` shown as "RPCU Apps". Earlier: OpenSearch (logs, traces, log alerts) removed. Earlier: announce: Discord webhook from Vault. Earlier: new `announce` Component (homepage messages, `announce.production.rpcu.lan`). Earlier: new `tally` Component (shared bills, `tally.production.rpcu.lan`). Earlier: volsync-ui: Postgres backups and restores. Earlier (2026-12-24): new `volsync-ui` Component (backups web UI, `volsync.production.rpcu.lan`). Earlier (2026-12-22): docs only: chihiro's Kubernetes versions/`imagename` options are synced by the hephaestus `chihiro` CI job (`scripts/updateChihiroVersions`, `rpcu-bot[bot]` PRs, merged directly); version list refreshed (bot added `v1.37.2` 2026-10-30, `v1.37.3` 2026-12-07, `v1.37.4` 2026-12-14; image names may carry a `-<rev>` prefix). Earlier (2026-11-14): letter production/public read `LETTER_PIN` from birthday's portal secrets `birthday-production`/`birthday-public` (key `pin`, shared PIN). Earlier the same day: added the `letter` component (projects/testing/letter.yaml; apology letter with Claude-written notes, prebuilt-image pipeline like birthday, `letter.<domain>` hostnames, CephFS Claude login volume in production/public). Earlier (2026-11-07): `http-route` trait gains `requestTimeout` (default 15s); birthday's hostname routes use 180s for the streamed chat (public 504s). Earlier (2026-10-21): birthday production/public bindings are UI-owned (`ssa: IfNotPresent`); birthday production/public also leave name/date/teaser unset; birthday production/public no longer set `BIRTHDAY_MESSAGE`/`BIRTHDAY_SECRET_INTRO` (app defaults); birthday's gift-card secret is PIN-guarded (`BIRTHDAY_SECRET_PIN`, portal key `pin` in production/public); mgmt DataPlane uses the dedicated `openchoreo-vault` secret store (portal secrets to mgmt got 403); birthday bindings right-sized (5m/32Mi → 100m/64Mi); birthday's hidden extra `BIRTHDAY_SECRET` comes from portal-managed OpenChoreo secrets in production/public (message back in git, production dated today); birthday bindings set `BIRTHDAY_TEASER` and `BIRTHDAY_OPEN_DAYS`; added the `birthday` component (projects/testing/birthday.yaml; countdown page, prebuilt-image pipeline like chihiro, `<name>.<domain>` hostnames). Earlier (2026-10-04): chihiro offers Kubernetes `v1.37.1` and `v1.36.3` (images `hephaestus-kaas-26.05-v<k8s>`; `v1.36.1` stays the default). Earlier: chihiro autobuild: `autoBuild: true`,
 `appPath` unset, `git-webhook-secrets` ExternalSecret; GitHub webhook reaches
 openchoreo-api through atlas's `openchoreo.rpcu.io` route. Earlier: DataPlanes as code (mgmt, production, test;
 clientCA from argus's shared agent CA), `public` environment (production
@@ -926,8 +922,7 @@ and the workflow/observability plane registrations). Section 8 records the
 current traps: the unordered `observability-opensearch-users` /
 `openchoreo-observability-plane` / namespaces-vs-platform-shared Kustomizations,
 the missing `DataPlane/test` and `chihiro-secrets`/`secrets`-trait references,
-the expiring inlined
-`ClusterObservabilityPlane` clientCA (valid to 2026-11-23), the deliberate
+the deliberate
 `tls.insecure` cluster-gateway hops,
 ThunderID's single-replica SQLite + three load-bearing PVCs + pinned
 `consoleClient.resourceIdentifier` + remaining upstream demo credentials, the
