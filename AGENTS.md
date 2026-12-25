@@ -442,8 +442,8 @@ standard`: development → staging → {production, public}.
     `https://tally.production.rpcu.lan`, any RPCU account signs in,
     `rpcu-admin` manages. Trait `persistent-volume/data` holds its one JSON
     file: RWO, one replica only. SecretReference `tally` (Vault
-    `secrets-production`): `tally/oidc`; the bot's token goes in
-    `tally/discord`.
+    `secrets-production`): `tally/oidc` + `tally/discord` (the bot's
+    `token`, put there by hand).
 - **platform-shared/** — cluster-scoped OpenChoreo + Argo CRs.
   - `cluster-project-types/default.yaml` — `ClusterProjectType/standard`:
     the per-environment cell Namespace (labels/annotations from
