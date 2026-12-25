@@ -12,7 +12,7 @@ spec:
   chart:
     spec:
       chart: openchoreo-workflow-plane
-      version: "1.2.2"
+      version: "1.3.5"
       sourceRef:
         # Reuses the OCI HelmRepository declared in openchoreo-control-plane.yaml.
         kind: HelmRepository
@@ -43,6 +43,9 @@ spec:
         serverCAConfigMap: rpcu-ca-trust
         caSecretName: ""
     argo-workflows:
+      # Must match clusterAgent.planeID.
+      commonLabels:
+        openchoreo.dev/plane-id: workflow
       controller:
         resources:
           requests:
