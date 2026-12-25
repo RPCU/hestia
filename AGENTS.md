@@ -17,8 +17,8 @@
 [OpenChoreo](https://openchoreo.dev) internal developer platform reconciled by
 Flux CD onto the `platform` cluster. It ships the OpenChoreo control plane
 (API + Backstage portal + cluster-gateway), the workflow plane (Argo Workflows
-build pipelines), the observability plane (OpenSearch logs/traces + Prometheus
-metrics + observer), ThunderID as the OIDC provider, CloudNativePG for the
+build pipelines), the observability plane (Prometheus metrics + observer; no logs or
+traces), ThunderID as the OIDC provider, CloudNativePG for the
 Backstage database, and the tenant-facing OpenChoreo abstractions
 (ComponentTypes, Traits, Workflows, Environments, Projects).
 
@@ -87,18 +87,11 @@ pointers** (to a subdirectory) and **inline HelmReleases/CRs**:
     openchoreo-control-plane), `*.platform.rpcu.lan`, ClusterIssuer
     `vault-issuer`. Referenced by the control-plane chart's gateway listener.
   - `observability.yaml` — ns `openchoreo-observability-plane` +
-    ExternalSecrets `opensearch-admin-credentials` (Vault `opensearch`
-    username/password), `observer-secret`
-    (`UID_RESOLVER_OAUTH_CLIENT_SECRET` ← `observer/client-secret`),
-    `opensearch-telemetry-writer` (← `opensearch/writer-password`) + the
-    namespace's own `wildcard-tls` Certificate + **the OpenSearch internal PKI**:
-    `Issuer/opensearch-selfsigned-bootstrap` (selfSigned) →
-    `Certificate/opensearch-ca` (isCA, RSA-2048, 87600h) →
-    `Issuer/openchoreo-observability-plane-ca-issuer`. That last name is
-    **hardcoded in the `observability-logs-opensearch` chart**, which issues its
-    http/transport/admin certs from it but does NOT create it. All three certs
-    must chain to ONE CA or transport mTLS and admin auth break — hence a real
-    CA, not three selfSigned issuers.
+    ExternalSecrets `observer-secret`
+    (`UID_RESOLVER_OAUTH_CLIENT_SECRET` ← `observer/client-secret`) and
+    `opensearch-admin-credentials` (the observability-plane chart wants the
+    Secret to exist, although OpenSearch is gone) + the namespace's own
+    `wildcard-tls` Certificate.
   - `thunderid-bootstrap.yaml` — ns `thunderid` + ExternalSecret
     `thunderid-bootstrap` (`backstage-client-secret`, `admin-password`,
     `zitadel-client-secret`, `workflows-client-secret`, `observer-client-secret`).
@@ -198,38 +191,14 @@ wss://cluster-gateway.platform.rpcu.lan/ws` — the agent uses the external
   `...svc.platform.local:8080`, hostname `observer.platform.rpcu.lan`,
   `AUTHZ_TIMEOUT=30s`, CORS for the console. Gateway adds **TLS passthrough** on
   `opensearch.platform.rpcu.lan:9443` for remote collectors.
-- **opensearch-operator.yaml** — HelmRepository (https) + HelmRelease
-  `opensearch-operator` v2.8.0 (ns openchoreo-observability-plane,
-  `dependsOn: openchoreo-observability-plane`, CRDs CreateReplace).
-  `manager.dnsBase: platform.local`. `kubeRbacProxy.image` pinned to
-  `quay.io/brancz/kube-rbac-proxy:v0.15.0` — the chart's `gcr.io/kubebuilder`
-  default is frequently unavailable.
-- **observability-opensearch-users.yaml** — plain `OpensearchRole` +
-  `OpensearchUser` CRs (**not** a Flux Kustomization; applied directly by the
-  root `hestia` Kustomization). `telemetry-writer` is the least-privilege
-  identity handed to the remote data planes' collectors: `cluster_composite_ops`
-  + `cluster_monitor`, and on `container-logs-*` / `k8s-events-*` /
-  `otel-traces-*` only `create_index` + `write` — no read, delete or manage. A
-  compromised data plane therefore cannot read other tenants' telemetry;
-  per-tenant read isolation is enforced separately by the observer's OIDC authz.
-- **openchoreo-observability-modules.yaml** — three HelmReleases:
-  - `observability-logs-opensearch` v0.5.3 (`dependsOn`
-    observability-plane + opensearch-operator). `openSearch.enabled: false`,
-    `openSearchCluster.enabled: true`. **master `replicas: 3`** — the operator
-    seeds a temporary bootstrap node then deletes it; with a single master the
-    voting-config handover loses quorum → `cluster_manager_not_discovered`
-    deadlock. Data `replicas: 1` (indices auto-expand replicas). Memory
-    1Gi req / **2Gi limit** on both pools:
-    the chart defaults (900Mi/1Gi) OOMKill OpenSearch 3.3 (~25 bundled plugins;
-    auto heap ≈50% of the container + Netty direct buffers + Lucene mmap).
-    `fluent-bit: enabled: false` (collectors live on the remote data planes).
-  - `observability-metrics-prometheus` v0.6.1 —
-    `global.installationMode: multiClusterReceiver`, hostname
-    `prometheus.platform.rpcu.lan`, prometheus-operator 20m/64Mi → 256Mi (the
-    module default caps it at 60Mi and it OOMs).
-  - `observability-tracing-opensearch` v0.6.0 (`dependsOn`
-    observability-logs-opensearch) — reuses the logs module's OpenSearch
-    (`openSearch.enabled: false`), OTLP receiver on `otel.platform.rpcu.lan`.
+- **openchoreo-observability-modules.yaml** — HelmRelease
+  `observability-metrics-prometheus` v0.6.1 —
+  `global.installationMode: multiClusterReceiver`, hostname
+  `prometheus.platform.rpcu.lan`, prometheus-operator 20m/64Mi → 256Mi (the
+  module default caps it at 60Mi and it OOMs). The OpenSearch logs and traces
+  modules were removed on 2026-12-25 (over 4Gi reserved; no collector was ever
+  installed on a data plane, so they held no app logs): the console's log and
+  trace views are empty.
 - **openchoreo-resources.yaml** → Kustomization `openchoreo-resources`
   (`path: ./openchoreo/fluxcd`, 1m, prune, 5m). The hand-off into the
   OpenChoreo CR tree.
@@ -269,11 +238,9 @@ per-namespace Kustomizations.
     `oc_dns_label(endpoint, componentName, environmentName, componentNamespace)`
     prefixed onto the gateway host, root path, no rewrite. Pick `service` for
     path-based APIs and `web-application` for anything that needs its own host.
-  - Both ComponentTypes embed a **PE-locked** `observability-alert-rule`
-    ClusterTrait instance `default-error-rate` (log query `ERROR`, 1m window/
-    interval, `gte 1`, severity critical) whose enable/channels/incident knobs
-    are wired to a per-env `environmentConfigs.alerting` block on the
-    ReleaseBinding. Developers can tune delivery, not the rule.
+  - No alert is built into the ComponentTypes: the old `default-error-rate`
+    searched logs that no data plane ever sent (removed 2026-12-25 with
+    OpenSearch). `observability-alert-rule` still works for metrics.
   - **platform/infra/dataplanes/** — `DataPlane` `mgmt` (kgateway-system/https,
     `mgmt.rpcu.lan`), `production` (kgateway-system/**https-external**,
     `rpcu.io`, internet-facing) and `test` (https, `test.rpcu.lan`; was
@@ -896,7 +863,7 @@ their next render.
 - **openAPIV3Schema defaults are NOT injected into the CEL context.** The
   ClusterProjectType comment documents this the hard way: guard every optional
   `environmentConfigs.*` key with `has()` or the render fails with "no such key".
-  Both ComponentTypes and the alert trait already do this — copy the pattern.
+  Both ComponentTypes already do this — copy the pattern.
 - **`allowedTraits` uses bare names**, `traits[]` uses `{kind, name}`. A trait
   referenced but not installed fails at render time, when a ReleaseBinding is
   reconciled — not at `kubectl apply`.
@@ -904,11 +871,6 @@ their next render.
   workflows.** Everything else (Deployment/Service/ConfigMaps/ExternalSecrets) is
   duplicated verbatim across the two files. Any change to one almost certainly
   belongs in the other; the two drift easily.
-- **The embedded `default-error-rate` alert fires on any `ERROR` log line
-  within 1m** on every service and web-application component. It requires a
-  notification channel (validation), so a data plane whose Environment has no
-  `defaultNotificationChannel` and a component with no
-  `environmentConfigs.alerting.channels` will fail validation, not silently skip.
 - **Cell namespaces need the kgateway NetworkPolicy hole.** OpenChoreo's built-in
   per-app policy only admits gateways labelled
   `openchoreo.dev/system-component`; the argus-managed gateway has no such label.
@@ -989,7 +951,7 @@ onto a cluster whose infrastructure is owned by argus.
 
 ---
 
-**Last Updated**: 2026-12-25 — announce: Discord webhook from Vault. Earlier: new `announce` Component (homepage messages, `announce.production.rpcu.lan`). Earlier: new `tally` Component (shared bills, `tally.production.rpcu.lan`). Earlier: volsync-ui: Postgres backups and restores. Earlier (2026-12-24): new `volsync-ui` Component (backups web UI, `volsync.production.rpcu.lan`). Earlier (2026-12-22): docs only: chihiro's Kubernetes versions/`imagename` options are synced by the hephaestus `chihiro` CI job (`scripts/updateChihiroVersions`, `rpcu-bot[bot]` PRs, merged directly); version list refreshed (bot added `v1.37.2` 2026-10-30, `v1.37.3` 2026-12-07, `v1.37.4` 2026-12-14; image names may carry a `-<rev>` prefix). Earlier (2026-11-14): letter production/public read `LETTER_PIN` from birthday's portal secrets `birthday-production`/`birthday-public` (key `pin`, shared PIN). Earlier the same day: added the `letter` component (projects/testing/letter.yaml; apology letter with Claude-written notes, prebuilt-image pipeline like birthday, `letter.<domain>` hostnames, CephFS Claude login volume in production/public). Earlier (2026-11-07): `http-route` trait gains `requestTimeout` (default 15s); birthday's hostname routes use 180s for the streamed chat (public 504s). Earlier (2026-10-21): birthday production/public bindings are UI-owned (`ssa: IfNotPresent`); birthday production/public also leave name/date/teaser unset; birthday production/public no longer set `BIRTHDAY_MESSAGE`/`BIRTHDAY_SECRET_INTRO` (app defaults); birthday's gift-card secret is PIN-guarded (`BIRTHDAY_SECRET_PIN`, portal key `pin` in production/public); mgmt DataPlane uses the dedicated `openchoreo-vault` secret store (portal secrets to mgmt got 403); birthday bindings right-sized (5m/32Mi → 100m/64Mi); birthday's hidden extra `BIRTHDAY_SECRET` comes from portal-managed OpenChoreo secrets in production/public (message back in git, production dated today); birthday bindings set `BIRTHDAY_TEASER` and `BIRTHDAY_OPEN_DAYS`; added the `birthday` component (projects/testing/birthday.yaml; countdown page, prebuilt-image pipeline like chihiro, `<name>.<domain>` hostnames). Earlier (2026-10-04): chihiro offers Kubernetes `v1.37.1` and `v1.36.3` (images `hephaestus-kaas-26.05-v<k8s>`; `v1.36.1` stays the default). Earlier: chihiro autobuild: `autoBuild: true`,
+**Last Updated**: 2026-12-25 — OpenSearch (logs, traces, log alerts) removed. Earlier: announce: Discord webhook from Vault. Earlier: new `announce` Component (homepage messages, `announce.production.rpcu.lan`). Earlier: new `tally` Component (shared bills, `tally.production.rpcu.lan`). Earlier: volsync-ui: Postgres backups and restores. Earlier (2026-12-24): new `volsync-ui` Component (backups web UI, `volsync.production.rpcu.lan`). Earlier (2026-12-22): docs only: chihiro's Kubernetes versions/`imagename` options are synced by the hephaestus `chihiro` CI job (`scripts/updateChihiroVersions`, `rpcu-bot[bot]` PRs, merged directly); version list refreshed (bot added `v1.37.2` 2026-10-30, `v1.37.3` 2026-12-07, `v1.37.4` 2026-12-14; image names may carry a `-<rev>` prefix). Earlier (2026-11-14): letter production/public read `LETTER_PIN` from birthday's portal secrets `birthday-production`/`birthday-public` (key `pin`, shared PIN). Earlier the same day: added the `letter` component (projects/testing/letter.yaml; apology letter with Claude-written notes, prebuilt-image pipeline like birthday, `letter.<domain>` hostnames, CephFS Claude login volume in production/public). Earlier (2026-11-07): `http-route` trait gains `requestTimeout` (default 15s); birthday's hostname routes use 180s for the streamed chat (public 504s). Earlier (2026-10-21): birthday production/public bindings are UI-owned (`ssa: IfNotPresent`); birthday production/public also leave name/date/teaser unset; birthday production/public no longer set `BIRTHDAY_MESSAGE`/`BIRTHDAY_SECRET_INTRO` (app defaults); birthday's gift-card secret is PIN-guarded (`BIRTHDAY_SECRET_PIN`, portal key `pin` in production/public); mgmt DataPlane uses the dedicated `openchoreo-vault` secret store (portal secrets to mgmt got 403); birthday bindings right-sized (5m/32Mi → 100m/64Mi); birthday's hidden extra `BIRTHDAY_SECRET` comes from portal-managed OpenChoreo secrets in production/public (message back in git, production dated today); birthday bindings set `BIRTHDAY_TEASER` and `BIRTHDAY_OPEN_DAYS`; added the `birthday` component (projects/testing/birthday.yaml; countdown page, prebuilt-image pipeline like chihiro, `<name>.<domain>` hostnames). Earlier (2026-10-04): chihiro offers Kubernetes `v1.37.1` and `v1.36.3` (images `hephaestus-kaas-26.05-v<k8s>`; `v1.36.1` stays the default). Earlier: chihiro autobuild: `autoBuild: true`,
 `appPath` unset, `git-webhook-secrets` ExternalSecret; GitHub webhook reaches
 openchoreo-api through atlas's `openchoreo.rpcu.io` route. Earlier: DataPlanes as code (mgmt, production, test;
 clientCA from argus's shared agent CA), `public` environment (production
