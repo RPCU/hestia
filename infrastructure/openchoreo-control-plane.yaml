@@ -31,6 +31,20 @@ spec:
     crds: CreateReplace
     remediation:
       retries: 3
+  postRenderers:
+    # kgateway 2.5 removed HTTPListenerPolicy, which the chart still renders;
+    # the ListenerPolicy below replaces it.
+    - kustomize:
+        patches:
+          - target:
+              kind: HTTPListenerPolicy
+              name: enable-websocket
+            patch: |
+              $patch: delete
+              apiVersion: gateway.kgateway.dev/v1alpha1
+              kind: HTTPListenerPolicy
+              metadata:
+                name: enable-websocket
   values:
     kubernetesClusterDomain: platform.local
     features:
@@ -115,3 +129,19 @@ spec:
         hostname: "*.platform.rpcu.lan"
         certificateRefs:
           - name: wildcard-tls
+---
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: ListenerPolicy
+metadata:
+  name: enable-websocket
+  namespace: openchoreo-control-plane
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: gateway-default
+  default:
+    httpSettings:
+      upgradeConfig:
+        enabledUpgrades:
+          - websocket
