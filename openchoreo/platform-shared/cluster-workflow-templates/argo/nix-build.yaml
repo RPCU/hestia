@@ -55,7 +55,7 @@ spec:
           - name: revision-arg-name
             default: ""
       container:
-        image: nixos/nix:2.24.9
+        image: nixos/nix:2.36.1
         env:
           - name: IMAGE_NAME
             value: '{{workflow.parameters.image-name}}'
