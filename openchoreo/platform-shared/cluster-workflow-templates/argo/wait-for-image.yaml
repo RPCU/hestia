@@ -23,7 +23,7 @@ spec:
             valueFrom:
               path: /tmp/image.txt
       container:
-        image: ghcr.io/openchoreo/podman-runner:v1.2
+        image: ghcr.io/openchoreo/podman-runner:v1.3
         env:
           - name: GIT_REVISION
             value: "{{inputs.parameters.git-revision}}"

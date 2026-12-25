@@ -46,7 +46,7 @@ spec:
             - name: tools
               mountPath: /tools
       container:
-        image: ghcr.io/openchoreo/podman-runner:v1.2
+        image: ghcr.io/openchoreo/podman-runner:v1.3
         env:
           - name: IMAGE
             value: "{{inputs.parameters.image}}"
