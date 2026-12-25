@@ -1,0 +1,189 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  name: tally
+  namespace: rpcu
+  annotations:
+    openchoreo.dev/display-name: 'Tally (shared bills)'
+  labels:
+    openchoreo.dev/project: testing
+spec:
+  owner:
+    projectName: testing
+  componentType:
+    kind: ComponentType
+    name: deployment/web-application
+  # Same pipeline as letter: push to main -> GitHub webhook -> autobuild ->
+  # WorkflowRun, which waits for the image GitHub Actions pushes to
+  # zot.rpcu.io/public/tally.
+  autoBuild: true
+  autoDeploy: true
+  workflow:
+    kind: ClusterWorkflow
+    name: prebuilt-image
+    parameters:
+      repository:
+        url: https://github.com/RPCU/tally
+        # appPath left unset on purpose, see chihiro.yaml.
+        revision:
+          branch: main
+  traits:
+    # The only route: workload.yaml asks for no external visibility, or the
+    # page would get a generated public *.rpcu.io address.
+    - kind: Trait
+      name: http-route
+      instanceName: hostname
+    # The bills, one JSON file. ReadWriteOnce: the app must never run twice, or
+    # everyone would be reminded twice.
+    - kind: Trait
+      name: persistent-volume
+      instanceName: data
+      parameters:
+        mountPath: /data
+        fsGroup: 65532
+---
+# Only `public` (the production cluster) is the real thing. development and
+# staging are steps of the pipeline: made-up data, undeployed.
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: tally-development
+  name: tally-development
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: tally
+  environment: development
+  state: Undeploy
+  componentTypeEnvironmentConfigs:
+    resources:
+      requests:
+        cpu: 5m
+        memory: 16Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: false
+    data:
+      enabled: false
+  workloadOverrides:
+    container:
+      env:
+        - key: TALLY_DEMO
+          value: 'true'
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: tally-staging
+  name: tally-staging
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: tally
+  environment: staging
+  state: Undeploy
+  componentTypeEnvironmentConfigs:
+    resources:
+      requests:
+        cpu: 5m
+        memory: 16Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: false
+    data:
+      enabled: false
+  workloadOverrides:
+    container:
+      env:
+        - key: TALLY_DEMO
+          value: 'true'
+---
+# `public` is the environment on the production cluster; the page itself is
+# internal (https gateway, NetBird only) and needs an RPCU account. The Discord
+# bot connects out, so its buttons need no public address.
+# releaseName is set by promotion, not in git.
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: tally-public
+  name: tally-public
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: tally
+  environment: public
+  componentTypeEnvironmentConfigs:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 5m
+        memory: 24Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: true
+      hostnames: ['tally.production.rpcu.lan']
+      gatewayName: https
+      sectionName: https
+    data:
+      enabled: true
+  workloadOverrides:
+    container:
+      env:
+        - key: TALLY_PUBLIC_URL
+          value: 'https://tally.production.rpcu.lan'
+        - key: TALLY_OIDC_ISSUER
+          value: 'https://rpcu-gabeck.eu1.zitadel.cloud'
+        - key: TALLY_ADMIN_GROUP
+          value: 'rpcu-admin'
+        - key: TALLY_TIMEZONE
+          value: 'Europe/Paris'
+        - key: TALLY_OIDC_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: tally
+              key: clientId
+        - key: TALLY_OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: tally
+              key: clientSecret
+        # TODO: TALLY_DISCORD_TOKEN, once Vault has tally/discord (a missing
+        # secret would keep the app from starting). Reminders are off until then.
+---
+# Vault secrets-production, pushed by atlas (crossplane/oidc-tally.yaml).
+apiVersion: openchoreo.dev/v1alpha1
+kind: SecretReference
+metadata:
+  name: tally
+  namespace: rpcu
+spec:
+  targetPlane:
+    kind: DataPlane
+    name: production
+  refreshInterval: 1h
+  template:
+    type: Opaque
+  data:
+    - secretKey: clientId
+      remoteRef:
+        key: tally/oidc
+        property: clientId
+    - secretKey: clientSecret
+      remoteRef:
+        key: tally/oidc
+        property: clientSecret
