@@ -161,8 +161,15 @@ spec:
             secretKeyRef:
               name: announce
               key: clientSecret
+        # The Discord channel the messages are repeated in.
+        - key: ANNOUNCE_DISCORD_WEBHOOK
+          valueFrom:
+            secretKeyRef:
+              name: announce
+              key: discordWebhook
 ---
-# Vault secrets-production, pushed by atlas (crossplane/oidc-announce.yaml).
+# Vault secrets-production. `announce/oidc` is pushed by atlas
+# (crossplane/oidc-announce.yaml), `announce/discord` is put there by hand.
 apiVersion: openchoreo.dev/v1alpha1
 kind: SecretReference
 metadata:
@@ -184,3 +191,7 @@ spec:
       remoteRef:
         key: announce/oidc
         property: clientSecret
+    - secretKey: discordWebhook
+      remoteRef:
+        key: announce/discord
+        property: webhook
