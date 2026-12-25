@@ -6,6 +6,5 @@ resources:
   - openchoreo-control-plane.yaml
   - openchoreo-workflow-plane.yaml
   - openchoreo-observability-plane.yaml
-  - opensearch-operator.yaml
   - openchoreo-observability-modules.yaml
   - openchoreo-resources.yaml

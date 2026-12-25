@@ -31,7 +31,7 @@ spec:
         serverCAConfigMap: rpcu-ca-trust
         caSecretName: ""
     observer:
-      # OpenSearch admin creds (logs/traces store) — ExternalSecret in
+      # OpenSearch is gone, but the chart wants the Secret — ExternalSecret in
       # openchoreo-requirements/observability.yaml.
       openSearchSecretName: opensearch-admin-credentials
       secretName: observer-secret
@@ -60,7 +60,6 @@ spec:
         hostname: "*.platform.rpcu.lan"
         certificateRefs:
           - name: wildcard-tls
+      # Was only for OpenSearch.
       tlsPassthrough:
-        enabled: true
-        hostname: "opensearch.platform.rpcu.lan"
-        port: 9443
+        enabled: false
