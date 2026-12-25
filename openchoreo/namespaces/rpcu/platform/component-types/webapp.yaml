@@ -185,7 +185,7 @@ spec:
           name: ${secretEnv.resourceName}
           namespace: ${metadata.namespace}
         spec:
-          refreshInterval: 15s
+          refreshInterval: 1h
           secretStoreRef:
             name: ${dataplane.secretStore}
             kind: ClusterSecretStore
@@ -210,7 +210,7 @@ spec:
           name: ${file.resourceName}
           namespace: ${metadata.namespace}
         spec:
-          refreshInterval: 15s
+          refreshInterval: 1h
           secretStoreRef:
             name: ${dataplane.secretStore}
             kind: ClusterSecretStore
