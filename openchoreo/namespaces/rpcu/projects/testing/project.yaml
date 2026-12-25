@@ -1,9 +1,12 @@
+# Shown as "RPCU Apps". The internal name stays `testing`: it cannot be changed
+# (`spec.owner` of components and bindings is immutable), and a new project would
+# mean new namespaces, so losing the volumes of Tally and Announcements.
 apiVersion: openchoreo.dev/v1alpha1
 kind: Project
 metadata:
   annotations:
-    openchoreo.dev/description: Testing - Project for Golang apps
-    openchoreo.dev/display-name: Testing
+    openchoreo.dev/description: The apps RPCU builds and runs itself
+    openchoreo.dev/display-name: RPCU Apps
   labels:
     openchoreo.dev/name: testing
   name: testing
