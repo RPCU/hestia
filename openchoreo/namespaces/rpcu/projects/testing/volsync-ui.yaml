@@ -43,6 +43,20 @@ spec:
           - apiGroups: ['volsync.backube']
             resources: ['replicationsources']
             verbs: ['get', 'list', 'patch']
+          # Databases: starts Jobs from the CronJobs postgres-backup and
+          # postgres-restore. The ValidatingAdmissionPolicy volsync-ui-jobs
+          # (atlas, infrastructure/backups/postgres/policy.yaml) refuses any
+          # other Job; don't grant `create` where it doesn't exist.
+          - apiGroups: ['batch']
+            resources: ['cronjobs']
+            verbs: ['get', 'list']
+          - apiGroups: ['batch']
+            resources: ['jobs']
+            verbs: ['list', 'create']
+          # Why a Job failed.
+          - apiGroups: ['']
+            resources: ['pods']
+            verbs: ['list']
 ---
 # The backups live on the production cluster, so only `public` (that cluster)
 # is the real thing. development and staging are steps of the pipeline: made-up
