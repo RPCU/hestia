@@ -162,10 +162,15 @@ spec:
             secretKeyRef:
               name: tally
               key: clientSecret
-        # TODO: TALLY_DISCORD_TOKEN, once Vault has tally/discord (a missing
-        # secret would keep the app from starting). Reminders are off until then.
+        # The bot. Without it no reminder goes out.
+        - key: TALLY_DISCORD_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: tally
+              key: discordToken
 ---
-# Vault secrets-production, pushed by atlas (crossplane/oidc-tally.yaml).
+# Vault secrets-production. tally/oidc is pushed by atlas
+# (crossplane/oidc-tally.yaml), tally/discord was put there by hand.
 apiVersion: openchoreo.dev/v1alpha1
 kind: SecretReference
 metadata:
@@ -187,3 +192,7 @@ spec:
       remoteRef:
         key: tally/oidc
         property: clientSecret
+    - secretKey: discordToken
+      remoteRef:
+        key: tally/discord
+        property: token
