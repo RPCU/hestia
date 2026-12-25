@@ -758,6 +758,10 @@ their next render.
   half of the platform cluster's etcd writes. If `RenderedRelease`s hang in
   deletion, check `status.agentConnection` of the plane first. An environment
   whose cluster has no workers (`test`) has no agent, so deletions there hang too.
+- **The control-plane chart still renders `HTTPListenerPolicy`**, removed in
+  kgateway 2.5: a `postRenderers` patch drops it and a `ListenerPolicy` in
+  `openchoreo-control-plane.yaml` replaces it. Without the patch every upgrade
+  fails with `no matches for kind "HTTPListenerPolicy"`.
 - **`tls.insecure: true` on the in-cluster cluster-gateway hops is deliberate.**
   `vault-issuer` (pki-int) only signs `*.platform.rpcu.lan`, so the gateway's
   server cert has no `.svc` SAN and in-cluster clients cannot hostname-verify it.
