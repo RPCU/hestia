@@ -878,6 +878,10 @@ spec:
   environment: production
   componentTypeEnvironmentConfigs:
     replicas: 2
+    # The default 100m throttled it a quarter of the time.
+    resources:
+      limits:
+        cpu: 500m
   traitEnvironmentConfigs:
     hostname:
       enabled: true
@@ -1340,6 +1344,10 @@ spec:
   environment: public
   componentTypeEnvironmentConfigs:
     replicas: 2
+    # The default 100m throttled it a quarter of the time.
+    resources:
+      limits:
+        cpu: 500m
   traitEnvironmentConfigs:
     hostname:
       enabled: true

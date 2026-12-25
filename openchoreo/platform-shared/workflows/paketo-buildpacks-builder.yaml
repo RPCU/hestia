@@ -168,7 +168,7 @@ spec:
           name: ${metadata.workflowRunName}-git-secret
           namespace: ${metadata.namespace}
         spec:
-          refreshInterval: 15s
+          refreshInterval: 1h
           secretStoreRef:
             kind: ClusterSecretStore
             name: ${workflowplane.secretStore}
@@ -193,7 +193,7 @@ spec:
           name: ${metadata.workflowRunName}-registry-push-secret
           namespace: ${metadata.namespace}
         spec:
-          refreshInterval: 15s
+          refreshInterval: 1h
           secretStoreRef:
             name: ${workflowplane.secretStore}
             kind: ClusterSecretStore
@@ -217,7 +217,7 @@ spec:
           name: ${metadata.workflowRunName}-workload-publisher-secret
           namespace: ${metadata.namespace}
         spec:
-          refreshInterval: 15s
+          refreshInterval: 1h
           secretStoreRef:
             name: ${workflowplane.secretStore}
             kind: ClusterSecretStore
