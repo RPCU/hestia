@@ -98,9 +98,15 @@ spec:
           policyTypes:
             - Ingress
           ingress:
-            # Clients (the component) and replica-to-replica replication.
+            # The component itself, and replica-to-replica replication. Not the
+            # rest of the namespace: other apps live there, and Dragonfly has
+            # no password.
             - from:
-                - podSelector: {}
+                - podSelector:
+                    matchLabels: ${metadata.podSelectors}
+                - podSelector:
+                    matchLabels:
+                      app: ${metadata.componentName}-${trait.instanceName}
               ports:
                 - protocol: TCP
                   port: 6379
