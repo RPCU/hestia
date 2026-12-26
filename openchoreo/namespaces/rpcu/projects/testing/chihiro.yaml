@@ -1325,6 +1325,10 @@ spec:
         # tag: chihiro uses the image built with its own commit.
         - key: CHIHIRO_TERMINAL_IMAGE
           value: zot.rpcu.io/public/chihiro-terminal
+        # Public CA certificates of the clusters (argus, Sveltos profile
+        # chihiro-cluster-ca). Chihiro has no access to Secrets.
+        - key: CHIHIRO_CLUSTER_CA_NAMESPACE
+          value: chihiro-cluster-ca
         - key: CHIHIRO_SVELTOS_ENABLED
           value: 'true'
         - key: CHIHIRO_DEVMODE
@@ -1799,6 +1803,10 @@ spec:
         # tag: chihiro uses the image built with its own commit.
         - key: CHIHIRO_TERMINAL_IMAGE
           value: zot.rpcu.io/public/chihiro-terminal
+        # Public CA certificates of the clusters (argus, Sveltos profile
+        # chihiro-cluster-ca). Chihiro has no access to Secrets.
+        - key: CHIHIRO_CLUSTER_CA_NAMESPACE
+          value: chihiro-cluster-ca
         - key: CHIHIRO_SVELTOS_ENABLED
           value: 'true'
         - key: CHIHIRO_DEVMODE
