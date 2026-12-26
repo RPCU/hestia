@@ -56,18 +56,8 @@ spec:
             resources:
               ['clusters', 'machinesets', 'machines', 'machinedeployments']
             verbs: ['get', 'list', 'watch']
-          # Cluster lifecycle actions driven from the UI.
-          - apiGroups: ['cluster.x-k8s.io']
-            resources: ['clusters']
-            verbs: ['create', 'update', 'patch', 'delete']
-          # Provider resources shown in cluster detail views.
-          - apiGroups: ['infrastructure.cluster.x-k8s.io']
-            resources: ['*']
-            verbs: ['get', 'list', 'watch']
+          # No right to change clusters: chihiro does that as the signed-in user.
           - apiGroups: ['controlplane.cluster.x-k8s.io']
-            resources: ['*']
-            verbs: ['get', 'list', 'watch']
-          - apiGroups: ['bootstrap.cluster.x-k8s.io']
             resources: ['*']
             verbs: ['get', 'list', 'watch']
           # Sveltos add-on status per cluster (CHIHIRO_SVELTOS_ENABLED).
