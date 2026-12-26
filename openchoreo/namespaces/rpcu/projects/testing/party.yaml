@@ -1,0 +1,197 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  name: party
+  namespace: rpcu
+  annotations:
+    openchoreo.dev/display-name: 'RPCU Party'
+  labels:
+    openchoreo.dev/project: testing
+spec:
+  owner:
+    projectName: testing
+  componentType:
+    kind: ComponentType
+    name: deployment/web-application
+  # Same pipeline as letter: push to main -> GitHub webhook -> autobuild ->
+  # WorkflowRun, which waits for the image GitHub Actions pushes to
+  # zot.rpcu.io/public/party.
+  autoBuild: true
+  autoDeploy: true
+  workflow:
+    kind: ClusterWorkflow
+    name: prebuilt-image
+    parameters:
+      repository:
+        url: https://github.com/RPCU/party
+        # appPath left unset on purpose, see chihiro.yaml.
+        revision:
+          branch: main
+  traits:
+    # The only route: workload.yaml asks for no external visibility, or the
+    # page would get a generated public *.rpcu.io address.
+    - kind: Trait
+      name: http-route
+      instanceName: hostname
+    # The parties, one JSON file. They also live in memory: one replica only.
+    - kind: Trait
+      name: persistent-volume
+      instanceName: data
+      parameters:
+        mountPath: /data
+        fsGroup: 65532
+---
+# Only `public` (the production cluster) is the real thing. development and
+# staging are steps of the pipeline: demo mode, undeployed.
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: party-development
+  name: party-development
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: party
+  environment: development
+  state: Undeploy
+  componentTypeEnvironmentConfigs:
+    resources:
+      requests:
+        cpu: 5m
+        memory: 16Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: false
+    data:
+      enabled: false
+  workloadOverrides:
+    container:
+      env:
+        - key: PARTY_DEMO
+          value: 'true'
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: party-staging
+  name: party-staging
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: party
+  environment: staging
+  state: Undeploy
+  componentTypeEnvironmentConfigs:
+    resources:
+      requests:
+        cpu: 5m
+        memory: 16Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: false
+    data:
+      enabled: false
+  workloadOverrides:
+    container:
+      env:
+        - key: PARTY_DEMO
+          value: 'true'
+---
+# `public` is the environment on the production cluster: https://party.rpcu.io,
+# any RPCU account. releaseName is set by promotion, not in git.
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: party-public
+  name: party-public
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: party
+  environment: public
+  componentTypeEnvironmentConfigs:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 5m
+        memory: 24Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: true
+      hostnames: ['party.rpcu.io']
+      gatewayName: https-external
+      sectionName: https
+      # The page keeps one answer open for live updates: never cut it.
+      requestTimeout: '0s'
+    data:
+      enabled: true
+  workloadOverrides:
+    container:
+      env:
+        - key: PARTY_PUBLIC_URL
+          value: 'https://party.rpcu.io'
+        - key: PARTY_OIDC_ISSUER
+          value: 'https://rpcu-gabeck.eu1.zitadel.cloud'
+        # TODO: PARTY_JELLYFIN_URL http://jellyfin.media.svc.cluster.local:8096
+        # once the plugin is in Jellyfin. Without it: YouTube only.
+        - key: PARTY_JELLYFIN_PUBLIC_URL
+          value: 'https://jellyfin.rpcu.io'
+        - key: PARTY_OIDC_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: party
+              key: clientId
+        - key: PARTY_OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: party
+              key: clientSecret
+        # Of the plugin in Jellyfin, see atlas jellyfin/party-key.yaml.
+        - key: PARTY_JELLYFIN_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: party
+              key: jellyfinKey
+---
+# Vault secrets-production, both pushed by atlas: `party/oidc`
+# (crossplane/oidc-party.yaml) and `party/bridge` (jellyfin/party-key.yaml).
+apiVersion: openchoreo.dev/v1alpha1
+kind: SecretReference
+metadata:
+  name: party
+  namespace: rpcu
+spec:
+  targetPlane:
+    kind: DataPlane
+    name: production
+  refreshInterval: 1h
+  template:
+    type: Opaque
+  data:
+    - secretKey: clientId
+      remoteRef:
+        key: party/oidc
+        property: clientId
+    - secretKey: clientSecret
+      remoteRef:
+        key: party/oidc
+        property: clientSecret
+    - secretKey: jellyfinKey
+      remoteRef:
+        key: party/bridge
+        property: key
