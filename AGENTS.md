@@ -297,7 +297,7 @@ standard`: development → staging → {production, public}.
     from `github.com/RPCU/chihiro` (`./nix/oci.nix`, branch main). Four
     ReleaseBindings: development + staging (test), **production** (mgmt,
     replaces argus's deployment: `chihiro.mgmt.rpcu.lan` via `http-route/hostname`
-    on https, LB `172.16.255.11` via `load-balancer/lb`, 2 replicas) and
+    on https, 2 replicas) and
     **public** (production cluster, `chihiro.rpcu.io` on https-external,
     `KUBECONFIG=/etc/chihiro/kubeconfig` for the mgmt SA `chihiro-external`,
     Secure cookies). production/public embed argus's canonical config and read

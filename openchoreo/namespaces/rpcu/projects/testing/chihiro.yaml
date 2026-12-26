@@ -40,10 +40,6 @@ spec:
     - kind: Trait
       name: http-route
       instanceName: hostname
-    # Fixed LoadBalancer address, mgmt only (traitEnvironmentConfigs.lb).
-    - kind: Trait
-      name: load-balancer
-      instanceName: lb
     - kind: Trait
       name: rbac
       instanceName: capi-viewer
@@ -53,10 +49,8 @@ spec:
           - apiGroups: ['']
             resources: ['namespaces']
             verbs: ['get', 'list', 'watch']
-          # Cluster CA certificates, embedded into generated kubeconfigs.
-          - apiGroups: ['']
-            resources: ['secrets']
-            verbs: ['get']
+          # No Secrets, on purpose: they hold the clusters' admin credentials.
+          # CA certificates come from the namespace chihiro-cluster-ca (argus).
           # CAPI resources rendered in the dashboard.
           - apiGroups: ['cluster.x-k8s.io']
             resources:
@@ -858,7 +852,7 @@ spec:
           value: 'false'
 ---
 # Production: the chihiro that manages the CAPI clusters on mgmt, served
-# internally at chihiro.mgmt.rpcu.lan (+ the historical LB 172.16.255.11).
+# internally at chihiro.mgmt.rpcu.lan.
 # Replaces argus's clusters/mgmt/apps/chihiro deployment. Secrets come from
 # Vault secrets-mgmt/chihiro, pushed by argus from chihiro-system (Crossplane
 # Zitadel Oidc + session key).
@@ -891,11 +885,6 @@ spec:
       hostnames: ['chihiro.mgmt.rpcu.lan']
       gatewayName: https
       sectionName: https
-    lb:
-      enabled: true
-      loadBalancerIP: '172.16.255.11'
-      annotations:
-        loadbalancer.openstack.org/load-balancer-address: '172.16.255.11'
   workloadOverrides:
     container:
       files:
