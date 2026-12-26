@@ -6,8 +6,7 @@
 # renders only admit in-cluster sources (same namespace, system components,
 # kgateway-system), which would drop LB traffic.
 #
-# Per environment and disabled by default. Used by chihiro on mgmt to keep its
-# historical fixed address (172.16.255.11, OpenStack Octavia).
+# Per environment and disabled by default. Not used at the moment.
 apiVersion: openchoreo.dev/v1alpha1
 kind: Trait
 metadata:
