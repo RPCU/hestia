@@ -147,9 +147,10 @@ spec:
           value: 'https://party.rpcu.io'
         - key: PARTY_OIDC_ISSUER
           value: 'https://rpcu-gabeck.eu1.zitadel.cloud'
-        # Inside the cluster; people reach it at the public address.
+        # Inside the cluster (whose domain is not cluster.local); people reach it
+        # at the public address.
         - key: PARTY_JELLYFIN_URL
-          value: 'http://jellyfin.media.svc.cluster.local:8096'
+          value: 'http://jellyfin.media:8096'
         - key: PARTY_JELLYFIN_PUBLIC_URL
           value: 'https://jellyfin.rpcu.io'
         - key: PARTY_OIDC_CLIENT_ID
