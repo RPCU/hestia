@@ -1321,6 +1321,10 @@ spec:
           value: '10'
         - key: CHIHIRO_MAX_TOTAL_CP
           value: '9'
+        # Browser terminals, in mgmt's chihiro-terminal namespace (argus). No
+        # tag: chihiro uses the image built with its own commit.
+        - key: CHIHIRO_TERMINAL_IMAGE
+          value: zot.rpcu.io/public/chihiro-terminal
         - key: CHIHIRO_SVELTOS_ENABLED
           value: 'true'
         - key: CHIHIRO_DEVMODE
@@ -1791,6 +1795,10 @@ spec:
           value: '10'
         - key: CHIHIRO_MAX_TOTAL_CP
           value: '9'
+        # Browser terminals, in mgmt's chihiro-terminal namespace (argus). No
+        # tag: chihiro uses the image built with its own commit.
+        - key: CHIHIRO_TERMINAL_IMAGE
+          value: zot.rpcu.io/public/chihiro-terminal
         - key: CHIHIRO_SVELTOS_ENABLED
           value: 'true'
         - key: CHIHIRO_DEVMODE
