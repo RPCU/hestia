@@ -147,8 +147,9 @@ spec:
           value: 'https://party.rpcu.io'
         - key: PARTY_OIDC_ISSUER
           value: 'https://rpcu-gabeck.eu1.zitadel.cloud'
-        # TODO: PARTY_JELLYFIN_URL http://jellyfin.media.svc.cluster.local:8096
-        # once the plugin is in Jellyfin. Without it: YouTube only.
+        # Inside the cluster; people reach it at the public address.
+        - key: PARTY_JELLYFIN_URL
+          value: 'http://jellyfin.media.svc.cluster.local:8096'
         - key: PARTY_JELLYFIN_PUBLIC_URL
           value: 'https://jellyfin.rpcu.io'
         - key: PARTY_OIDC_CLIENT_ID
