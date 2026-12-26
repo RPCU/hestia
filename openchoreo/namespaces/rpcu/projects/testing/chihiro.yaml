@@ -879,7 +879,10 @@ spec:
   componentTypeEnvironmentConfigs:
     replicas: 2
     # The default 100m throttled it a quarter of the time.
+    # Uses under 50Mi; the default request is 256Mi per copy.
     resources:
+      requests:
+        memory: 64Mi
       limits:
         cpu: 500m
   traitEnvironmentConfigs:
@@ -1345,7 +1348,10 @@ spec:
   componentTypeEnvironmentConfigs:
     replicas: 2
     # The default 100m throttled it a quarter of the time.
+    # Uses under 50Mi; the default request is 256Mi per copy.
     resources:
+      requests:
+        memory: 64Mi
       limits:
         cpu: 500m
   traitEnvironmentConfigs:
