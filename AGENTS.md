@@ -401,7 +401,9 @@ standard`: development → staging → {production, public}.
     `production` (mgmt) binding. Trait `rbac/volsync`: get/list/patch on
     `replicationsources`, list on cronjobs/jobs/pods, and `create` on jobs,
     which atlas' admission policy `volsync-ui-jobs` limits to the Postgres
-    backup and restore. SecretReference `volsync-ui` (Vault
+    backup and restore, and create ReplicationDestinations and delete pods to
+    restore a volume (atlas' `volsync-ui-hold`, `-restores` and `-pods`).
+    SecretReference `volsync-ui` (Vault
     `secrets-production`): `volsync-ui/oidc` + `volsync/garage`.
   - **projects/testing/tally.yaml** — the `tally` Component, shared bills with
     Discord reminders (`github.com/RPCU/tally`, same pipeline as letter). Like

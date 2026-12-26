@@ -43,6 +43,11 @@ spec:
           - apiGroups: ['volsync.backube']
             resources: ['replicationsources']
             verbs: ['get', 'list', 'patch']
+          # Restores a volume, with its app stopped by deleting its pod. Only
+          # what atlas' infrastructure/backups/volumes/policy.yaml allows.
+          - apiGroups: ['volsync.backube']
+            resources: ['replicationdestinations']
+            verbs: ['get', 'list', 'create', 'patch', 'delete']
           # Databases: starts Jobs from the CronJobs postgres-backup and
           # postgres-restore. The ValidatingAdmissionPolicy volsync-ui-jobs
           # (atlas, infrastructure/backups/postgres/policy.yaml) refuses any
@@ -53,10 +58,10 @@ spec:
           - apiGroups: ['batch']
             resources: ['jobs']
             verbs: ['list', 'create']
-          # Why a Job failed.
+          # Why a Job failed; stopping an app to restore its volume.
           - apiGroups: ['']
             resources: ['pods']
-            verbs: ['list']
+            verbs: ['list', 'delete']
 ---
 # The backups live on the production cluster, so only `public` (that cluster)
 # is the real thing. development and staging are steps of the pipeline: made-up
