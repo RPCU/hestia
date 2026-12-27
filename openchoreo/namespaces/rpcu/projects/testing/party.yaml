@@ -169,8 +169,14 @@ spec:
             secretKeyRef:
               name: party
               key: jellyfinKey
+        # Channel for new parties, when the host ticks the box.
+        - key: PARTY_DISCORD_WEBHOOK
+          valueFrom:
+            secretKeyRef:
+              name: party
+              key: discordWebhook
 ---
-# Vault secrets-production, both pushed by atlas: `party/oidc`
+# Vault secrets-production, the first two pushed by atlas: `party/oidc`
 # (crossplane/oidc-party.yaml) and `party/bridge` (jellyfin/party-key.yaml).
 apiVersion: openchoreo.dev/v1alpha1
 kind: SecretReference
@@ -197,3 +203,8 @@ spec:
       remoteRef:
         key: party/bridge
         property: key
+    # Put there by hand.
+    - secretKey: discordWebhook
+      remoteRef:
+        key: party/discord
+        property: webhookUrl
