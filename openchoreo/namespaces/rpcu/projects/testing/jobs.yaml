@@ -146,9 +146,10 @@ spec:
           value: 'https://jobs.rpcu.io'
         - key: JOBS_OIDC_ISSUER
           value: 'https://rpcu-gabeck.eu1.zitadel.cloud'
-        # Shares the team's bots; everyone else has their own.
+        # Shares the team's bots; everyone else has their own. A role of the
+        # `public` project, as its apps don't get those of the others.
         - key: JOBS_ADMIN_GROUP
-          value: 'rpcu-admin'
+          value: 'public-admin'
         - key: JOBS_TIMEZONE
           value: 'Europe/Paris'
         - key: JOBS_OIDC_CLIENT_ID

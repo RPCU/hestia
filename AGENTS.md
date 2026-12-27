@@ -431,7 +431,7 @@ standard`: development → staging → {production, public}.
   - **projects/testing/jobs.yaml** — the `jobs` Component, bots that look for
     jobs and post them on Discord (`github.com/RPCU/jobs`, same pipeline as
     letter). Only `public` is real, and it is **public**: `https://jobs.rpcu.io`
-    on `https-external`, any RPCU account; `rpcu-admin` shares the team's bots.
+    on `https-external`, any RPCU account; `public-admin` shares the team's bots.
     Its files are on `persistent-volume/data`, one replica. SecretReference `jobs`
     (Vault `secrets-production`): `jobs/oidc`, pushed by atlas. Webhooks are given
     in the page.
