@@ -1,0 +1,187 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  name: jobs
+  namespace: rpcu
+  annotations:
+    openchoreo.dev/display-name: 'RPCU Jobs'
+  labels:
+    openchoreo.dev/project: testing
+spec:
+  owner:
+    projectName: testing
+  componentType:
+    kind: ComponentType
+    name: deployment/web-application
+  # Same pipeline as letter: push to main -> GitHub webhook -> autobuild ->
+  # WorkflowRun, which waits for the image GitHub Actions pushes to
+  # zot.rpcu.io/public/jobs.
+  autoBuild: true
+  autoDeploy: true
+  workflow:
+    kind: ClusterWorkflow
+    name: prebuilt-image
+    parameters:
+      repository:
+        url: https://github.com/RPCU/jobs
+        # appPath left unset on purpose, see chihiro.yaml.
+        revision:
+          branch: main
+  traits:
+    # The only route: workload.yaml asks for no external visibility, or the
+    # page would get a generated public *.rpcu.io address.
+    - kind: Trait
+      name: http-route
+      instanceName: hostname
+    # The bots and the jobs they found. ReadWriteOnce: the app must never run
+    # twice, or every job would be posted twice.
+    - kind: Trait
+      name: persistent-volume
+      instanceName: data
+      parameters:
+        mountPath: /data
+        fsGroup: 65532
+---
+# Only `public` (the production cluster) is the real thing. development and
+# staging are steps of the pipeline: demo mode, undeployed.
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: jobs-development
+  name: jobs-development
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: jobs
+  environment: development
+  state: Undeploy
+  componentTypeEnvironmentConfigs:
+    resources:
+      requests:
+        cpu: 5m
+        memory: 16Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: false
+    data:
+      enabled: false
+  workloadOverrides:
+    container:
+      env:
+        - key: JOBS_DEMO
+          value: 'true'
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: jobs-staging
+  name: jobs-staging
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: jobs
+  environment: staging
+  state: Undeploy
+  componentTypeEnvironmentConfigs:
+    resources:
+      requests:
+        cpu: 5m
+        memory: 16Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: false
+    data:
+      enabled: false
+  workloadOverrides:
+    container:
+      env:
+        - key: JOBS_DEMO
+          value: 'true'
+---
+# `public` is the environment on the production cluster: https://jobs.rpcu.io,
+# any RPCU account. releaseName is set by promotion, not in git.
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/name: jobs-public
+  name: jobs-public
+  namespace: rpcu
+spec:
+  owner:
+    projectName: testing
+    componentName: jobs
+  environment: public
+  componentTypeEnvironmentConfigs:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 5m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 256Mi
+  traitEnvironmentConfigs:
+    hostname:
+      enabled: true
+      hostnames: ['jobs.rpcu.io']
+      gatewayName: https-external
+      sectionName: https
+    data:
+      enabled: true
+  workloadOverrides:
+    container:
+      env:
+        - key: JOBS_PUBLIC_URL
+          value: 'https://jobs.rpcu.io'
+        - key: JOBS_OIDC_ISSUER
+          value: 'https://rpcu-gabeck.eu1.zitadel.cloud'
+        # Shares the team's bots; everyone else has their own.
+        - key: JOBS_ADMIN_GROUP
+          value: 'rpcu-admin'
+        - key: JOBS_TIMEZONE
+          value: 'Europe/Paris'
+        - key: JOBS_OIDC_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: jobs
+              key: clientId
+        - key: JOBS_OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: jobs
+              key: clientSecret
+---
+# Vault secrets-production, pushed by atlas (crossplane/oidc-jobs.yaml). The
+# Discord webhooks are given in the page, one per bot.
+apiVersion: openchoreo.dev/v1alpha1
+kind: SecretReference
+metadata:
+  name: jobs
+  namespace: rpcu
+spec:
+  targetPlane:
+    kind: DataPlane
+    name: production
+  refreshInterval: 1h
+  template:
+    type: Opaque
+  data:
+    - secretKey: clientId
+      remoteRef:
+        key: jobs/oidc
+        property: clientId
+    - secretKey: clientSecret
+      remoteRef:
+        key: jobs/oidc
+        property: clientSecret
